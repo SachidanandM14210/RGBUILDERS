@@ -1,8 +1,70 @@
+import { useEffect, useCallback } from 'react';
 import { Project, Service, FAQ, Testimonial, Enquiry, CompanySettings, AdminUser, GalleryItem } from '../types';
 
-// Support custom API URL if deployed on separated hosts (e.g. Vercel frontend + Render backend)
+// Support custom API URL if deployed on separated hosts (e.g. Netlify frontend + Render/Railway backend)
 const envUrl = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
-const API_BASE = envUrl ? `${envUrl.replace(/\/$/, '')}/api` : '/api';
+export const API_BASE = envUrl ? `${envUrl.replace(/\/$/, '')}/api` : '/api';
+
+export const CONTENT_UPDATED_EVENT = 'rg_builders_content_updated';
+
+// Broadcast content update event across browser windows / components
+export function notifyContentUpdated(entityType: string, data?: any): void {
+  if (typeof window !== 'undefined') {
+    const detail = { entityType, data, timestamp: Date.now() };
+    window.dispatchEvent(new CustomEvent(CONTENT_UPDATED_EVENT, { detail }));
+    // Also use localStorage storage event to notify other open tabs
+    try {
+      localStorage.setItem('rg_last_sync_event', JSON.stringify(detail));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+// React Hook for Automatic Public Website Synchronization & Revalidation
+export function useRealtimeSync(refreshFn: () => void, intervalMs: number = 25000) {
+  const stableRefresh = useCallback(refreshFn, []);
+
+  useEffect(() => {
+    // 1. Initial immediate fetch
+    stableRefresh();
+
+    // 2. Refresh whenever user switches back to this window/tab
+    const handleFocus = () => {
+      stableRefresh();
+    };
+
+    // 3. Refresh immediately whenever an admin makes changes in this browser
+    const handleContentEvent = () => {
+      stableRefresh();
+    };
+
+    // 4. Refresh when another tab of the site saves changes
+    const handleStorageEvent = (e: StorageEvent) => {
+      if (e.key === 'rg_last_sync_event') {
+        stableRefresh();
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener(CONTENT_UPDATED_EVENT, handleContentEvent);
+    window.addEventListener('storage', handleStorageEvent);
+
+    // 5. Periodic polling so visitors automatically receive database updates without page refresh
+    const intervalId = setInterval(() => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        stableRefresh();
+      }
+    }, intervalMs);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener(CONTENT_UPDATED_EVENT, handleContentEvent);
+      window.removeEventListener('storage', handleStorageEvent);
+      clearInterval(intervalId);
+    };
+  }, [stableRefresh, intervalMs]);
+}
 
 export function getAdminToken(): string | null {
   return localStorage.getItem('rg_admin_token');
@@ -21,7 +83,7 @@ export function isLocalAdminMode(): boolean {
   return localStorage.getItem('rg_admin_mode') === 'true';
 }
 
-// Convert File to base64 Data URL for offline / static client storage mode
+// Convert File to base64 Data URL for offline / fallback storage mode
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -31,7 +93,7 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-// Robust fetch wrapper that gracefully checks response Content-Type
+// Robust fetch wrapper that gracefully checks response Content-Type & adds cache busting
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getAdminToken();
   const headers: Record<string, string> = {
@@ -43,7 +105,14 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const response = await fetch(`${API_BASE}${endpoint}`, {
+  // Add cache buster timestamp for GET requests to prevent stale browser or CDN caches
+  let url = `${API_BASE}${endpoint}`;
+  if (!options.method || options.method.toUpperCase() === 'GET') {
+    const sep = url.includes('?') ? '&' : '?';
+    url = `${url}${sep}_t=${Date.now()}`;
+  }
+
+  const response = await fetch(url, {
     ...options,
     headers,
   });
@@ -60,7 +129,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   } else {
     // Non-JSON response (e.g. 404 HTML, or SPA fallback index.html with <!DOCTYPE)
     const error: any = new Error(
-      `Backend API at "${API_BASE}${endpoint}" returned HTML instead of JSON. Ensure the server is running.`
+      `Backend API at "${url}" returned non-JSON response. Check server connection.`
     );
     error.status = response.status;
     error.isHtml = true;
@@ -79,7 +148,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 // ----------------------------------------------------
-// DEFAULT SEED DATA FOR STATIC / OFFLINE BROWSER STORAGE
+// DEFAULT SEED DATA FOR STATIC / OFFLINE FALLBACK
 // ----------------------------------------------------
 const DEFAULT_PROJECTS: Project[] = [
   {
@@ -327,7 +396,7 @@ export const api = {
         return res;
       }
     } catch {
-      // Fallback to local storage
+      // Fallback to local storage if server unreachable
     }
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     const filtered = category && category !== 'All'
@@ -470,7 +539,10 @@ export const api = {
         '/enquiries',
         { method: 'POST', body: JSON.stringify(data) }
       );
-      if (res && res.success) return res;
+      if (res && res.success) {
+        notifyContentUpdated('enquiry');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -496,6 +568,7 @@ export const api = {
     };
     enquiries.unshift(newEnquiry);
     setLocalData('rg_local_enquiries', enquiries);
+    notifyContentUpdated('enquiry');
     return {
       success: true,
       message: 'Quotation enquiry submitted successfully.',
@@ -511,7 +584,10 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(data),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        notifyContentUpdated('enquiry');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -523,7 +599,7 @@ export const api = {
   },
 
   // --------------------------------------------------
-  // ADMIN AUTHENTICATION WITH ZERO-FAILURE FALLBACK
+  // ADMIN AUTHENTICATION
   // --------------------------------------------------
   adminLogin: async (credentials: { username: string; password: string }) => {
     // 1. Try real server authentication first
@@ -534,15 +610,13 @@ export const api = {
       });
       if (res && res.success && res.token) {
         localStorage.removeItem('rg_admin_mode');
+        setAdminToken(res.token);
         return res;
       }
     } catch (err: any) {
-      // If server responded with a genuine 401 JSON error (invalid password from active backend)
       if (err.isJson && err.status === 401) {
         throw new Error(err.message || 'Invalid administrative credentials.');
       }
-      // If the backend was offline, returned HTML (like <!DOCTYPE on public hosts), or connection failed:
-      // Fall back to validating default credentials in the browser so the admin is NEVER locked out!
     }
 
     // 2. Validate default admin credentials in offline / static hosting mode
@@ -569,7 +643,6 @@ export const api = {
   },
 
   adminCheckAuth: async () => {
-    // If running in local client storage mode
     if (isLocalAdminMode()) {
       const cached = localStorage.getItem('rg_admin_user');
       const user = cached
@@ -679,7 +752,10 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ status, adminNotes }),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        notifyContentUpdated('enquiry');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -690,6 +766,7 @@ export const api = {
       if (adminNotes !== undefined) item.adminNotes = adminNotes;
       item.updatedAt = new Date().toISOString();
       setLocalData('rg_local_enquiries', all);
+      notifyContentUpdated('enquiry');
       return { success: true, enquiry: item };
     }
     throw new Error('Enquiry not found');
@@ -698,16 +775,20 @@ export const api = {
   deleteEnquiry: async (id: number) => {
     try {
       const res = await request<{ success: boolean; message: string }>(`/enquiries/${id}`, { method: 'DELETE' });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        notifyContentUpdated('enquiry');
+        return res;
+      }
     } catch {
       // Fallback
     }
     const all = getLocalData<Enquiry[]>('rg_local_enquiries', []);
     setLocalData('rg_local_enquiries', all.filter((e) => e.id !== id));
+    notifyContentUpdated('enquiry');
     return { success: true, message: 'Enquiry deleted' };
   },
 
-  // Project CRUD
+  // Project CRUD with Real-time synchronization
   createProject: async (data: any) => {
     try {
       const res = await request<{ success: boolean; project: Project }>('/projects', {
@@ -718,6 +799,7 @@ export const api = {
         const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
         all.unshift(res.project);
         setLocalData('rg_local_projects', all);
+        notifyContentUpdated('project', res.project);
         return res;
       }
     } catch {
@@ -732,16 +814,26 @@ export const api = {
     };
     all.unshift(newProject);
     setLocalData('rg_local_projects', all);
+    notifyContentUpdated('project', newProject);
     return { success: true, project: newProject };
   },
 
   updateProject: async (id: number, data: any) => {
     try {
-      const res = await request<{ success: boolean; message: string }>(`/projects/${id}`, {
+      const res = await request<{ success: boolean; message: string; project?: Project }>(`/projects/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
+        const idx = all.findIndex((p) => p.id === id);
+        if (idx !== -1) {
+          all[idx] = { ...all[idx], ...data, ...(res.project || {}) };
+          setLocalData('rg_local_projects', all);
+        }
+        notifyContentUpdated('project');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -750,6 +842,7 @@ export const api = {
     if (idx !== -1) {
       all[idx] = { ...all[idx], ...data };
       setLocalData('rg_local_projects', all);
+      notifyContentUpdated('project');
       return { success: true, message: 'Project updated' };
     }
     throw new Error('Project not found');
@@ -758,16 +851,22 @@ export const api = {
   deleteProject: async (id: number) => {
     try {
       const res = await request<{ success: boolean; message: string }>(`/projects/${id}`, { method: 'DELETE' });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
+        setLocalData('rg_local_projects', all.filter((p) => p.id !== id));
+        notifyContentUpdated('project');
+        return res;
+      }
     } catch {
       // Fallback
     }
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     setLocalData('rg_local_projects', all.filter((p) => p.id !== id));
+    notifyContentUpdated('project');
     return { success: true, message: 'Project removed' };
   },
 
-  // Office Gallery CRUD
+  // Office Gallery CRUD with Real-time synchronization
   createGalleryItem: async (data: Partial<GalleryItem>) => {
     try {
       const res = await request<{ success: boolean; item: GalleryItem }>('/gallery', {
@@ -778,6 +877,7 @@ export const api = {
         const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
         all.unshift(res.item);
         setLocalData('rg_local_gallery', all);
+        notifyContentUpdated('gallery', res.item);
         return res;
       }
     } catch {
@@ -796,6 +896,7 @@ export const api = {
     };
     all.unshift(newItem);
     setLocalData('rg_local_gallery', all);
+    notifyContentUpdated('gallery', newItem);
     return { success: true, item: newItem };
   },
 
@@ -805,7 +906,16 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
+        const idx = all.findIndex((g) => g.id === id);
+        if (idx !== -1) {
+          all[idx] = { ...all[idx], ...data, ...(res.item || {}) };
+          setLocalData('rg_local_gallery', all);
+        }
+        notifyContentUpdated('gallery');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -814,6 +924,7 @@ export const api = {
     if (idx !== -1) {
       all[idx] = { ...all[idx], ...data };
       setLocalData('rg_local_gallery', all);
+      notifyContentUpdated('gallery');
       return { success: true, message: 'Gallery item updated', item: all[idx] };
     }
     throw new Error('Gallery item not found');
@@ -822,23 +933,35 @@ export const api = {
   deleteGalleryItem: async (id: number) => {
     try {
       const res = await request<{ success: boolean; message: string }>(`/gallery/${id}`, { method: 'DELETE' });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
+        setLocalData('rg_local_gallery', all.filter((g) => g.id !== id));
+        notifyContentUpdated('gallery');
+        return res;
+      }
     } catch {
       // Fallback
     }
     const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
     setLocalData('rg_local_gallery', all.filter((g) => g.id !== id));
+    notifyContentUpdated('gallery');
     return { success: true, message: 'Gallery item removed' };
   },
 
-  // FAQ CRUD
+  // FAQ CRUD with Real-time synchronization
   createFaq: async (data: any) => {
     try {
       const res = await request<{ success: boolean; id: number }>('/faqs', {
         method: 'POST',
         body: JSON.stringify(data),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
+        all.push({ ...data, id: res.id });
+        setLocalData('rg_local_faqs', all);
+        notifyContentUpdated('faq');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -846,6 +969,7 @@ export const api = {
     const id = Date.now();
     all.push({ ...data, id });
     setLocalData('rg_local_faqs', all);
+    notifyContentUpdated('faq');
     return { success: true, id };
   },
 
@@ -855,7 +979,16 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(data),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
+        const idx = all.findIndex((f) => f.id === id);
+        if (idx !== -1) {
+          all[idx] = { ...all[idx], ...data };
+          setLocalData('rg_local_faqs', all);
+        }
+        notifyContentUpdated('faq');
+        return res;
+      }
     } catch {
       // Fallback
     }
@@ -864,6 +997,7 @@ export const api = {
     if (idx !== -1) {
       all[idx] = { ...all[idx], ...data };
       setLocalData('rg_local_faqs', all);
+      notifyContentUpdated('faq');
       return { success: true, message: 'FAQ updated' };
     }
     throw new Error('FAQ not found');
@@ -872,34 +1006,46 @@ export const api = {
   deleteFaq: async (id: number) => {
     try {
       const res = await request<{ success: boolean; message: string }>(`/faqs/${id}`, { method: 'DELETE' });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
+        setLocalData('rg_local_faqs', all.filter((f) => f.id !== id));
+        notifyContentUpdated('faq');
+        return res;
+      }
     } catch {
       // Fallback
     }
     const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
     setLocalData('rg_local_faqs', all.filter((f) => f.id !== id));
+    notifyContentUpdated('faq');
     return { success: true, message: 'FAQ deleted' };
   },
 
-  // Company Settings
+  // Company Settings with Real-time synchronization
   updateCompanySettings: async (settings: Record<string, string>) => {
     try {
       const res = await request<{ success: boolean; message: string }>('/company', {
         method: 'PUT',
         body: JSON.stringify(settings),
       });
-      if (res && res.success) return res;
+      if (res && res.success) {
+        const current = getLocalData<CompanySettings>('rg_local_settings', DEFAULT_SETTINGS);
+        setLocalData('rg_local_settings', { ...current, ...settings });
+        notifyContentUpdated('settings');
+        return res;
+      }
     } catch {
       // Fallback
     }
     const current = getLocalData<CompanySettings>('rg_local_settings', DEFAULT_SETTINGS);
     setLocalData('rg_local_settings', { ...current, ...settings });
+    notifyContentUpdated('settings');
     return { success: true, message: 'Settings saved' };
   },
 
-  // Image Upload with Automatic Base64 Offline Fallback
+  // Image Upload with Automatic Cloudinary / Server / Base64 Fallback
   uploadImage: async (file: File): Promise<{ success: boolean; url: string }> => {
-    // 1. Try server upload if available
+    // 1. Try server/cloud upload first
     try {
       const token = getAdminToken();
       const formData = new FormData();
@@ -918,14 +1064,19 @@ export const api = {
       if (contentType.includes('application/json')) {
         const data = await res.json();
         if (res.ok && data.url) {
-          return data;
+          // If server returned a relative URL, prepend server base if deployed on a separate domain
+          let finalUrl = data.url;
+          if (finalUrl.startsWith('/uploads') && envUrl) {
+            finalUrl = `${envUrl.replace(/\/$/, '')}${finalUrl}`;
+          }
+          return { success: true, url: finalUrl };
         }
       }
     } catch {
       // Fall through to base64 data URL
     }
 
-    // 2. Offline / Static fallback: convert to base64 Data URL
+    // 2. Offline / Static fallback: convert to base64 Data URL so admin is never blocked
     const dataUrl = await fileToDataUrl(file);
     return { success: true, url: dataUrl };
   },

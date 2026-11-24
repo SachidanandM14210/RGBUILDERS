@@ -6,6 +6,7 @@ export function About() {
   return (
     <div className="pt-24 pb-20 bg-[#F7F6F2]">
       <SEO
+
         title="About Us — RG BUILDERS ENGINEERS AND CONTRACTORS | Building Dreams. Creating Landmarks"
         description="Discover the architectural philosophy, civil engineering standards, and commitment to transparency that drives RG BUILDERS ENGINEERS AND CONTRACTORS."
       />

@@ -5,9 +5,9 @@ import { requireAdmin } from '../middleware/auth';
 const router = Router();
 
 // GET /api/testimonials - Public
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
-    const testimonials = db.prepare('SELECT * FROM testimonials ORDER BY displayOrder ASC, id ASC').all();
+    const testimonials = await db.query('SELECT * FROM testimonials ORDER BY displayOrder ASC, id ASC');
     res.json({ success: true, testimonials });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Could not fetch testimonials.' });
@@ -15,17 +15,17 @@ router.get('/', (req, res) => {
 });
 
 // POST /api/testimonials - Admin create
-router.post('/', requireAdmin, (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const { clientName, projectType, feedback, rating = 5, location, isVerified = 0, displayOrder = 1 } = req.body;
     if (!clientName || !feedback) {
       res.status(400).json({ success: false, message: 'Client name and feedback are required.' });
       return;
     }
-    const result = db.prepare(`
+    const result = await db.execute(`
       INSERT INTO testimonials (clientName, projectType, feedback, rating, location, isVerified, displayOrder)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(clientName, projectType || 'Construction Project', feedback, rating, location || '', isVerified ? 1 : 0, displayOrder);
+    `, [clientName, projectType || 'Construction Project', feedback, rating, location || '', isVerified ? 1 : 0, displayOrder]);
 
     res.status(201).json({ success: true, message: 'Testimonial added successfully.', id: result.lastInsertRowid });
   } catch (error) {
@@ -34,23 +34,23 @@ router.post('/', requireAdmin, (req, res) => {
 });
 
 // PUT /api/testimonials/:id - Admin update
-router.put('/:id', requireAdmin, (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const { clientName, projectType, feedback, rating, location, isVerified, displayOrder } = req.body;
 
-    const current = db.prepare('SELECT * FROM testimonials WHERE id = ?').get(id) as any;
+    const current = await db.queryOne('SELECT * FROM testimonials WHERE id = ?', [id]) as any;
     if (!current) {
       res.status(404).json({ success: false, message: 'Testimonial not found.' });
       return;
     }
 
-    db.prepare(`
+    await db.execute(`
       UPDATE testimonials SET
         clientName = ?, projectType = ?, feedback = ?, rating = ?,
         location = ?, isVerified = ?, displayOrder = ?
       WHERE id = ?
-    `).run(
+    `, [
       clientName ?? current.clientName,
       projectType ?? current.projectType,
       feedback ?? current.feedback,
@@ -59,7 +59,7 @@ router.put('/:id', requireAdmin, (req, res) => {
       isVerified !== undefined ? (isVerified ? 1 : 0) : current.isVerified,
       displayOrder ?? current.displayOrder,
       id
-    );
+    ]);
 
     res.json({ success: true, message: 'Testimonial updated successfully.' });
   } catch (error) {
@@ -68,9 +68,9 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 // DELETE /api/testimonials/:id - Admin delete
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
-    const result = db.prepare('DELETE FROM testimonials WHERE id = ?').run(req.params.id);
+    const result = await db.execute('DELETE FROM testimonials WHERE id = ?', [req.params.id]);
     if (result.changes === 0) {
       res.status(404).json({ success: false, message: 'Testimonial not found.' });
       return;

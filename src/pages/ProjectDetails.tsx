@@ -1,8 +1,8 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, MapPin, Calendar, Layers, ShieldCheck, CheckCircle2, Building, Eye } from 'lucide-react';
 import { SEO } from '../components/SEO';
-import { api } from '../lib/api';
+import { api, useRealtimeSync } from '../lib/api';
 import { Project } from '../types';
 
 export function ProjectDetails() {
@@ -13,14 +13,13 @@ export function ProjectDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadProject = useCallback(() => {
     if (!slug) return;
-    setLoading(true);
     api.getProject(slug)
       .then((res) => {
         if (res.success && res.project) {
           setProject(res.project);
-          setActiveImage(res.project.coverImage);
+          setActiveImage((prev) => prev || res.project.coverImage);
         } else {
           setError('Project not found.');
         }
@@ -30,6 +29,8 @@ export function ProjectDetails() {
       })
       .finally(() => setLoading(false));
   }, [slug]);
+
+  useRealtimeSync(loadProject, 25000);
 
   if (loading) {
     return (

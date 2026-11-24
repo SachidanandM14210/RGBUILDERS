@@ -12,7 +12,7 @@ function generateRefCode(): string {
 }
 
 // POST /api/enquiries - Public enquiry & quote request submission
-router.post('/', (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const {
       fullName,
@@ -55,22 +55,20 @@ router.post('/', (req, res) => {
 
     // Generate unique reference
     let refCode = generateRefCode();
-    let collisionCheck = db.prepare('SELECT id FROM enquiries WHERE refCode = ?').get(refCode);
+    let collisionCheck = await db.queryOne('SELECT id FROM enquiries WHERE refCode = ?', [refCode]);
     while (collisionCheck) {
       refCode = generateRefCode();
-      collisionCheck = db.prepare('SELECT id FROM enquiries WHERE refCode = ?').get(refCode);
+      collisionCheck = await db.queryOne('SELECT id FROM enquiries WHERE refCode = ?', [refCode]);
     }
 
-    const insert = db.prepare(`
+    const result = await db.execute(`
       INSERT INTO enquiries (
         refCode, fullName, phone, email, projectLocation, projectType,
         plotArea, budget, expectedStartDate, projectDescription,
         preferredContactMethod, status, adminNotes
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New', '')
-    `);
-
-    const result = insert.run(
+    `, [
       refCode,
       fullName.trim(),
       phone.trim(),
@@ -82,16 +80,14 @@ router.post('/', (req, res) => {
       expectedStartDate?.trim() || 'Flexible',
       projectDescription.trim(),
       preferredContactMethod?.trim() || 'Phone'
-    );
+    ]);
 
     // Retrieve configured company phone & email for notifications
-    const phoneSetting = db.prepare("SELECT value FROM company_settings WHERE key = 'whatsapp'").get() as any;
+    const phoneSetting = await db.queryOne<{ value: string }>("SELECT value FROM company_settings WHERE key = 'whatsapp'");
     const whatsappNumber = phoneSetting?.value || '+919876543210';
 
-    // Log simulated or configured notification
     console.log(`[ENQUIRY NOTIFICATION] New Quotation Request Received: ${refCode}`);
     console.log(`From: ${fullName} (${phone}, ${email}) | Type: ${projectType} | Location: ${projectLocation}`);
-    console.log(`Email notification dispatched to configured company inbox: contact@rgconstruction.com`);
 
     res.status(201).json({
       success: true,
@@ -108,7 +104,7 @@ router.post('/', (req, res) => {
 });
 
 // GET /api/enquiries - Admin view with filters & search
-router.get('/', requireAdmin, (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
   try {
     const { status, search, limit = 50, offset = 0 } = req.query;
 
@@ -129,10 +125,9 @@ router.get('/', requireAdmin, (req, res) => {
     query += ' ORDER BY id DESC LIMIT ? OFFSET ?';
     params.push(Number(limit), Number(offset));
 
-    const enquiries = db.prepare(query).all(...params);
-
-    const countQuery = 'SELECT count(*) as total FROM enquiries';
-    const totalCount = (db.prepare(countQuery).get() as any).total;
+    const enquiries = await db.query(query, params);
+    const countResult = await db.queryOne<{ total: number | string }>('SELECT count(*) as total FROM enquiries');
+    const totalCount = Number(countResult?.total ?? 0);
 
     res.json({
       success: true,
@@ -146,9 +141,9 @@ router.get('/', requireAdmin, (req, res) => {
 });
 
 // GET /api/enquiries/:id - Admin view single enquiry
-router.get('/:id', requireAdmin, (req, res) => {
+router.get('/:id', requireAdmin, async (req, res) => {
   try {
-    const enquiry = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(req.params.id);
+    const enquiry = await db.queryOne('SELECT * FROM enquiries WHERE id = ?', [req.params.id]);
     if (!enquiry) {
       res.status(404).json({ success: false, message: 'Enquiry not found.' });
       return;
@@ -160,7 +155,7 @@ router.get('/:id', requireAdmin, (req, res) => {
 });
 
 // PATCH /api/enquiries/:id/status - Admin update status & notes
-router.patch('/:id/status', requireAdmin, (req, res) => {
+router.patch('/:id/status', requireAdmin, async (req, res) => {
   try {
     const { status, adminNotes } = req.body;
     const allowedStatuses = [
@@ -178,7 +173,7 @@ router.patch('/:id/status', requireAdmin, (req, res) => {
       return;
     }
 
-    const current = db.prepare('SELECT * FROM enquiries WHERE id = ?').get(req.params.id) as any;
+    const current = await db.queryOne('SELECT * FROM enquiries WHERE id = ?', [req.params.id]) as any;
     if (!current) {
       res.status(404).json({ success: false, message: 'Enquiry not found.' });
       return;
@@ -187,11 +182,11 @@ router.patch('/:id/status', requireAdmin, (req, res) => {
     const updatedStatus = status || current.status;
     const updatedNotes = adminNotes !== undefined ? adminNotes : current.adminNotes;
 
-    db.prepare(`
+    await db.execute(`
       UPDATE enquiries
       SET status = ?, adminNotes = ?, updatedAt = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(updatedStatus, updatedNotes, req.params.id);
+    `, [updatedStatus, updatedNotes, req.params.id]);
 
     res.json({
       success: true,
@@ -209,9 +204,9 @@ router.patch('/:id/status', requireAdmin, (req, res) => {
 });
 
 // DELETE /api/enquiries/:id - Admin delete
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
-    const result = db.prepare('DELETE FROM enquiries WHERE id = ?').run(req.params.id);
+    const result = await db.execute('DELETE FROM enquiries WHERE id = ?', [req.params.id]);
     if (result.changes === 0) {
       res.status(404).json({ success: false, message: 'Enquiry not found.' });
       return;

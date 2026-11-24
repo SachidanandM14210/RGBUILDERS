@@ -5,7 +5,7 @@ import { requireAdmin } from '../middleware/auth';
 const router = Router();
 
 // GET /api/projects - Public list of projects
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const { category, featured } = req.query;
     let query = 'SELECT * FROM projects WHERE 1=1';
@@ -21,7 +21,7 @@ router.get('/', (req, res) => {
     }
 
     query += ' ORDER BY featured DESC, id DESC';
-    const projects = db.prepare(query).all(...params);
+    const projects = await db.query(query, params);
     res.json({ success: true, projects });
   } catch (error) {
     console.error('Fetch projects error:', error);
@@ -30,12 +30,12 @@ router.get('/', (req, res) => {
 });
 
 // GET /api/projects/:slugOrId - Public single project
-router.get('/:slugOrId', (req, res) => {
+router.get('/:slugOrId', async (req, res) => {
   try {
     const { slugOrId } = req.params;
-    let project = db.prepare('SELECT * FROM projects WHERE slug = ?').get(slugOrId);
+    let project = await db.queryOne('SELECT * FROM projects WHERE slug = ?', [slugOrId]);
     if (!project && !isNaN(Number(slugOrId))) {
-      project = db.prepare('SELECT * FROM projects WHERE id = ?').get(slugOrId);
+      project = await db.queryOne('SELECT * FROM projects WHERE id = ?', [slugOrId]);
     }
 
     if (!project) {
@@ -51,7 +51,7 @@ router.get('/:slugOrId', (req, res) => {
 
 // Admin routes
 // POST /api/projects - Add new project
-router.post('/', requireAdmin, (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const {
       title,
@@ -83,16 +83,14 @@ router.post('/', requireAdmin, (req, res) => {
 
     const galleryJson = typeof galleryImages === 'string' ? galleryImages : JSON.stringify(galleryImages || [coverImage]);
 
-    const insert = db.prepare(`
+    const result = await db.execute(`
       INSERT INTO projects (
         slug, title, category, location, client, completionYear,
         area, status, summary, description, designConcept, scope,
         materials, coverImage, galleryImages, featured
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    const result = insert.run(
+    `, [
       slug, title, category, location, client || 'RG Client',
       completionYear || '2026', area || '3,000 sq.ft.',
       status || 'Completed (Demonstration Model)',
@@ -102,12 +100,14 @@ router.post('/', requireAdmin, (req, res) => {
       scope || 'Full architectural design and construction.',
       materials || 'Reinforced concrete, glass, steel, natural stone.',
       coverImage, galleryJson, featured ? 1 : 0
-    );
+    ]);
+
+    const newProject = await db.queryOne('SELECT * FROM projects WHERE id = ?', [result.lastInsertRowid]);
 
     res.status(201).json({
       success: true,
       message: 'Project created successfully.',
-      project: { id: result.lastInsertRowid, slug, title }
+      project: newProject || { id: result.lastInsertRowid, slug, title }
     });
   } catch (error) {
     console.error('Create project error:', error);
@@ -116,7 +116,7 @@ router.post('/', requireAdmin, (req, res) => {
 });
 
 // PUT /api/projects/:id - Edit project
-router.put('/:id', requireAdmin, (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -137,7 +137,7 @@ router.put('/:id', requireAdmin, (req, res) => {
       featured
     } = req.body;
 
-    const current = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as any;
+    const current = await db.queryOne('SELECT * FROM projects WHERE id = ?', [id]) as any;
     if (!current) {
       res.status(404).json({ success: false, message: 'Project not found.' });
       return;
@@ -147,14 +147,14 @@ router.put('/:id', requireAdmin, (req, res) => {
       ? galleryImages
       : galleryImages ? JSON.stringify(galleryImages) : current.galleryImages;
 
-    db.prepare(`
+    await db.execute(`
       UPDATE projects SET
         title = ?, category = ?, location = ?, client = ?,
         completionYear = ?, area = ?, status = ?, summary = ?,
         description = ?, designConcept = ?, scope = ?, materials = ?,
         coverImage = ?, galleryImages = ?, featured = ?
       WHERE id = ?
-    `).run(
+    `, [
       title ?? current.title,
       category ?? current.category,
       location ?? current.location,
@@ -171,9 +171,11 @@ router.put('/:id', requireAdmin, (req, res) => {
       galleryJson,
       featured !== undefined ? (featured ? 1 : 0) : current.featured,
       id
-    );
+    ]);
 
-    res.json({ success: true, message: 'Project updated successfully.' });
+    const updated = await db.queryOne('SELECT * FROM projects WHERE id = ?', [id]);
+
+    res.json({ success: true, message: 'Project updated successfully.', project: updated });
   } catch (error) {
     console.error('Update project error:', error);
     res.status(500).json({ success: false, message: 'Failed to update project.' });
@@ -181,9 +183,9 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 // DELETE /api/projects/:id - Delete project
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
-    const result = db.prepare('DELETE FROM projects WHERE id = ?').run(req.params.id);
+    const result = await db.execute('DELETE FROM projects WHERE id = ?', [req.params.id]);
     if (result.changes === 0) {
       res.status(404).json({ success: false, message: 'Project not found.' });
       return;

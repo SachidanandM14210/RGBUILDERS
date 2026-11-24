@@ -169,6 +169,19 @@ export function AdminDashboard() {
     e.preventDefault();
     if (!editingProject) return;
 
+    if (!editingProject.title?.trim()) {
+      alert('Please enter a project title.');
+      return;
+    }
+    if (!editingProject.location?.trim()) {
+      alert('Please specify the project location.');
+      return;
+    }
+    if (!editingProject.coverImage?.trim()) {
+      alert('Please upload or specify a cover image.');
+      return;
+    }
+
     try {
       if (editingProject.id) {
         await api.updateProject(editingProject.id, editingProject);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Sparkles,
@@ -12,7 +12,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { SEO } from '../components/SEO';
-import { api } from '../lib/api';
+import { api, useRealtimeSync } from '../lib/api';
 import { GalleryItem } from '../types';
 
 export function Gallery() {
@@ -21,7 +21,7 @@ export function Gallery() {
   const [loading, setLoading] = useState(true);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  useEffect(() => {
+  const fetchGallery = useCallback(() => {
     api.getGallery().then((res) => {
       if (res.success) {
         setGallery(res.gallery);
@@ -32,6 +32,9 @@ export function Gallery() {
       setLoading(false);
     });
   }, []);
+
+  // Automatic real-time synchronization
+  useRealtimeSync(fetchGallery, 20000);
 
   const dynamicCategories = ['All', ...Array.from(new Set(gallery.map((g) => g.category || 'Office')))];
 

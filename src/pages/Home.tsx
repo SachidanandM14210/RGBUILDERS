@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -25,7 +25,7 @@ import {
 import { Hero } from '../components/Hero';
 import { SEO } from '../components/SEO';
 import { ProjectCard } from '../components/ProjectCard';
-import { api } from '../lib/api';
+import { api, useRealtimeSync } from '../lib/api';
 import { FAQ, Testimonial, Project, GalleryItem } from '../types';
 
 export function Home() {
@@ -35,12 +35,15 @@ export function Home() {
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
 
-  useEffect(() => {
+  const fetchHomeData = useCallback(() => {
     api.getFaqs().then((res) => { if (res.success) setFaqs(res.faqs); });
     api.getTestimonials().then((res) => { if (res.success) setTestimonials(res.testimonials); });
     api.getProjects().then((res) => { if (res.success) setProjects(res.projects); });
     api.getGallery().then((res) => { if (res.success) setGallery(res.gallery); });
   }, []);
+
+  // Real-time synchronization: focus, cross-tab events, and polling
+  useRealtimeSync(fetchHomeData, 20000);
 
   return (
     <>

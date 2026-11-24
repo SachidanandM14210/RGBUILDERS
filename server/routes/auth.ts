@@ -7,7 +7,7 @@ import { JWT_SECRET, requireAdmin, AuthRequest } from '../middleware/auth';
 const router = Router();
 
 // POST /api/auth/login
-router.post('/login', (req, res) => {
+router.post('/login', async (req, res) => {
   try {
     const { username, password } = req.body;
     if (!username || !password) {
@@ -15,7 +15,7 @@ router.post('/login', (req, res) => {
       return;
     }
 
-    const admin = db.prepare('SELECT * FROM admins WHERE username = ?').get(username) as any;
+    const admin = await db.queryOne('SELECT * FROM admins WHERE username = ?', [username]) as any;
     if (!admin) {
       res.status(401).json({ success: false, message: 'Invalid administrative credentials.' });
       return;

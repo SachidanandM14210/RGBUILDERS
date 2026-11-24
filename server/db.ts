@@ -1,25 +1,256 @@
 import Database from 'better-sqlite3';
+import { Pool, PoolConfig } from 'pg';
 import path from 'path';
 import bcrypt from 'bcryptjs';
 import fs from 'fs';
 
+const databaseUrl = process.env.DATABASE_URL?.trim();
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NETLIFY);
-const dbPath = isServerless
+
+// SQLite Setup (Local Dev or Non-Postgres Environment)
+const sqlitePath = isServerless
   ? path.resolve('/tmp', 'rg_construction.sqlite')
   : path.resolve(process.cwd(), 'server', 'rg_construction.sqlite');
 
-// Ensure server directory exists
-const serverDir = path.dirname(dbPath);
-if (!fs.existsSync(serverDir)) {
-  fs.mkdirSync(serverDir, { recursive: true });
+const sqliteDir = path.dirname(sqlitePath);
+if (!fs.existsSync(sqliteDir)) {
+  fs.mkdirSync(sqliteDir, { recursive: true });
 }
 
-export const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
+let sqliteDb: Database.Database | null = null;
+let pgPool: Pool | null = null;
 
-export function initDatabase() {
-  // 1. Admins Table
-  db.exec(`
+if (databaseUrl) {
+  // PostgreSQL Configuration (Supabase / Neon / Render Postgres)
+  const isLocalPg = databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1');
+  const poolConfig: PoolConfig = {
+    connectionString: databaseUrl,
+    ssl: isLocalPg ? false : { rejectUnauthorized: false },
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+  };
+  pgPool = new Pool(poolConfig);
+  console.log('📦 Database Mode: PostgreSQL Cloud Database (DATABASE_URL configured)');
+} else {
+  // SQLite Local Database
+  sqliteDb = new Database(sqlitePath);
+  sqliteDb.pragma('journal_mode = WAL');
+  console.log(`📦 Database Mode: Local SQLite (${sqlitePath})`);
+}
+
+// Convert SQLite ? parameter placeholders to PostgreSQL $1, $2, $3...
+function convertPlaceholders(sql: string): string {
+  let index = 1;
+  return sql.replace(/\?/g, () => `$${index++}`);
+}
+
+export const db = {
+  isPostgres: Boolean(pgPool),
+
+  async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
+    if (pgPool) {
+      const pgSql = convertPlaceholders(sql);
+      const result = await pgPool.query(pgSql, params);
+      return result.rows as T[];
+    } else if (sqliteDb) {
+      const stmt = sqliteDb.prepare(sql);
+      return stmt.all(...params) as T[];
+    }
+    throw new Error('No database connected');
+  },
+
+  async queryOne<T = any>(sql: string, params: any[] = []): Promise<T | null> {
+    if (pgPool) {
+      const pgSql = convertPlaceholders(sql);
+      const result = await pgPool.query(pgSql, params);
+      return (result.rows[0] as T) || null;
+    } else if (sqliteDb) {
+      const stmt = sqliteDb.prepare(sql);
+      return (stmt.get(...params) as T) || null;
+    }
+    throw new Error('No database connected');
+  },
+
+  async execute(sql: string, params: any[] = []): Promise<{ lastInsertRowid?: number | string; changes: number }> {
+    if (pgPool) {
+      let pgSql = convertPlaceholders(sql);
+      const isInsert = /^\s*INSERT\s+INTO/i.test(sql);
+      const hasReturning = /RETURNING/i.test(sql);
+
+      if (isInsert && !hasReturning) {
+        pgSql += ' RETURNING id';
+      }
+
+      const result = await pgPool.query(pgSql, params);
+      const lastInsertRowid = result.rows[0]?.id;
+      return {
+        lastInsertRowid,
+        changes: result.rowCount ?? 0,
+      };
+    } else if (sqliteDb) {
+      const stmt = sqliteDb.prepare(sql);
+      const info = stmt.run(...params);
+      return {
+        lastInsertRowid: info.lastInsertRowid,
+        changes: info.changes,
+      };
+    }
+    throw new Error('No database connected');
+  },
+
+  async exec(sql: string): Promise<void> {
+    if (pgPool) {
+      await pgPool.query(sql);
+    } else if (sqliteDb) {
+      sqliteDb.exec(sql);
+    }
+  },
+};
+
+// Database Initialization & Seeding
+export async function initDatabase(): Promise<void> {
+  try {
+    if (pgPool) {
+      await initPostgres();
+    } else if (sqliteDb) {
+      await initSqlite();
+    }
+    console.log('✔ Central database tables initialized and verified.');
+  } catch (error) {
+    console.error('❌ Database initialization error:', error);
+  }
+}
+
+async function initPostgres(): Promise<void> {
+  // Admins
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS admins (
+      id SERIAL PRIMARY KEY,
+      username VARCHAR(255) UNIQUE NOT NULL,
+      passwordHash TEXT NOT NULL,
+      name VARCHAR(255) NOT NULL,
+      role VARCHAR(50) DEFAULT 'admin',
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Enquiries
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS enquiries (
+      id SERIAL PRIMARY KEY,
+      refCode VARCHAR(100) UNIQUE NOT NULL,
+      fullName VARCHAR(255) NOT NULL,
+      phone VARCHAR(100) NOT NULL,
+      email VARCHAR(255) NOT NULL,
+      projectLocation VARCHAR(255) NOT NULL,
+      projectType VARCHAR(100) NOT NULL,
+      plotArea VARCHAR(100),
+      budget VARCHAR(100),
+      expectedStartDate VARCHAR(100),
+      projectDescription TEXT NOT NULL,
+      preferredContactMethod VARCHAR(50) DEFAULT 'Phone',
+      status VARCHAR(50) DEFAULT 'New',
+      adminNotes TEXT,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Projects
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS projects (
+      id SERIAL PRIMARY KEY,
+      slug VARCHAR(255) UNIQUE NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      category VARCHAR(100) NOT NULL,
+      location VARCHAR(255) NOT NULL,
+      client VARCHAR(255),
+      completionYear VARCHAR(100),
+      area VARCHAR(100),
+      status VARCHAR(100) NOT NULL,
+      summary TEXT NOT NULL,
+      description TEXT NOT NULL,
+      designConcept TEXT,
+      scope TEXT,
+      materials TEXT,
+      coverImage TEXT NOT NULL,
+      galleryImages TEXT,
+      featured INTEGER DEFAULT 0,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Services
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS services (
+      id SERIAL PRIMARY KEY,
+      slug VARCHAR(255) UNIQUE NOT NULL,
+      title VARCHAR(255) NOT NULL,
+      shortDesc TEXT NOT NULL,
+      fullDesc TEXT NOT NULL,
+      iconName VARCHAR(100) NOT NULL,
+      image TEXT NOT NULL,
+      features TEXT,
+      processSteps TEXT,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Testimonials
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS testimonials (
+      id SERIAL PRIMARY KEY,
+      clientName VARCHAR(255) NOT NULL,
+      projectType VARCHAR(255) NOT NULL,
+      feedback TEXT NOT NULL,
+      rating INTEGER DEFAULT 5,
+      location VARCHAR(255),
+      isVerified INTEGER DEFAULT 0,
+      displayOrder INTEGER DEFAULT 1,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // FAQs
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS faqs (
+      id SERIAL PRIMARY KEY,
+      question TEXT NOT NULL,
+      answer TEXT NOT NULL,
+      category VARCHAR(100) DEFAULT 'General',
+      displayOrder INTEGER DEFAULT 1
+    );
+  `);
+
+  // Company Settings
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS company_settings (
+      key VARCHAR(255) PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+  `);
+
+  // Gallery
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS gallery (
+      id SERIAL PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      category VARCHAR(100) DEFAULT 'Office',
+      description TEXT,
+      imageUrl TEXT NOT NULL,
+      displayOrder INTEGER DEFAULT 0,
+      featured INTEGER DEFAULT 0,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  await seedData();
+}
+
+async function initSqlite(): Promise<void> {
+  // Admins
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS admins (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE NOT NULL,
@@ -30,8 +261,8 @@ export function initDatabase() {
     );
   `);
 
-  // 2. Enquiries / Quotation Requests Table
-  db.exec(`
+  // Enquiries
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS enquiries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       refCode TEXT UNIQUE NOT NULL,
@@ -52,8 +283,8 @@ export function initDatabase() {
     );
   `);
 
-  // 3. Projects Table
-  db.exec(`
+  // Projects
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS projects (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       slug TEXT UNIQUE NOT NULL,
@@ -76,8 +307,8 @@ export function initDatabase() {
     );
   `);
 
-  // 4. Services Table
-  db.exec(`
+  // Services
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS services (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       slug TEXT UNIQUE NOT NULL,
@@ -92,8 +323,8 @@ export function initDatabase() {
     );
   `);
 
-  // 5. Testimonials Table
-  db.exec(`
+  // Testimonials
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS testimonials (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       clientName TEXT NOT NULL,
@@ -107,8 +338,8 @@ export function initDatabase() {
     );
   `);
 
-  // 6. FAQs Table
-  db.exec(`
+  // FAQs
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS faqs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       question TEXT NOT NULL,
@@ -118,16 +349,16 @@ export function initDatabase() {
     );
   `);
 
-  // 7. Company Settings Table (Key/Value)
-  db.exec(`
+  // Company Settings
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS company_settings (
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
   `);
 
-  // 8. Gallery Table (Office Showcase)
-  db.exec(`
+  // Gallery
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS gallery (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
@@ -140,20 +371,24 @@ export function initDatabase() {
     );
   `);
 
-  // Seed default Admin if not exists
-  const adminCheck = db.prepare('SELECT id FROM admins WHERE username = ?').get('admin');
+  await seedData();
+}
+
+async function seedData(): Promise<void> {
+  // 1. Seed Admin
+  const adminCheck = await db.queryOne('SELECT id FROM admins WHERE username = ?', ['admin']);
   if (!adminCheck) {
     const passwordHash = bcrypt.hashSync('Admin@RG2026!', 10);
-    db.prepare(`
-      INSERT INTO admins (username, passwordHash, name, role)
-      VALUES (?, ?, ?, ?)
-    `).run('admin', passwordHash, 'RG Executive Admin', 'superadmin');
-    console.log('✔ Default admin created: admin / Admin@RG2026!');
+    await db.execute(
+      'INSERT INTO admins (username, passwordHash, name, role) VALUES (?, ?, ?, ?)',
+      ['admin', passwordHash, 'RG Executive Admin', 'superadmin']
+    );
+    console.log('✔ Master Admin account initialized: admin');
   }
 
-  // Seed Company Settings if not exists
-  const settingsCheck = db.prepare('SELECT count(*) as count FROM company_settings').get() as { count: number };
-  if (settingsCheck.count === 0) {
+  // 2. Seed Company Settings
+  const settingsCheck = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM company_settings');
+  if (Number(settingsCheck?.count ?? 0) === 0) {
     const defaultSettings: Record<string, string> = {
       companyName: 'RG BUILDERS ENGINEERS AND CONTRACTORS',
       tagline: 'Building Dreams. Creating Landmarks.',
@@ -171,15 +406,18 @@ export function initDatabase() {
       rateLuxurySqFt: '3200',
     };
 
-    const insertSetting = db.prepare('INSERT INTO company_settings (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(defaultSettings)) {
-      insertSetting.run(key, value);
+      await db.execute(
+        'INSERT INTO company_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+        [key, value]
+      );
     }
+    console.log('✔ Company profile & contact settings seeded.');
   }
 
-  // Seed Projects if empty
-  const projectCount = db.prepare('SELECT count(*) as count FROM projects').get() as { count: number };
-  if (projectCount.count === 0) {
+  // 3. Seed Projects
+  const projectCount = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM projects');
+  if (Number(projectCount?.count ?? 0) === 0) {
     const initialProjects = [
       {
         slug: 'horizon-luxury-villa',
@@ -291,23 +529,26 @@ export function initDatabase() {
       }
     ];
 
-    const insertProject = db.prepare(`
-      INSERT INTO projects (slug, title, category, location, client, completionYear, area, status, summary, description, designConcept, scope, materials, coverImage, galleryImages, featured)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
     for (const p of initialProjects) {
-      insertProject.run(
+      await db.execute(`
+        INSERT INTO projects (
+          slug, title, category, location, client, completionYear,
+          area, status, summary, description, designConcept, scope,
+          materials, coverImage, galleryImages, featured
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
         p.slug, p.title, p.category, p.location, p.client, p.completionYear,
         p.area, p.status, p.summary, p.description, p.designConcept, p.scope,
         p.materials, p.coverImage, p.galleryImages, p.featured
-      );
+      ]);
     }
+    console.log('✔ Initial project portfolio models seeded.');
   }
 
-  // Seed Services if empty
-  const serviceCount = db.prepare('SELECT count(*) as count FROM services').get() as { count: number };
-  if (serviceCount.count === 0) {
+  // 4. Seed Services
+  const serviceCount = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM services');
+  if (Number(serviceCount?.count ?? 0) === 0) {
     const initialServices = [
       {
         slug: 'residential-construction',
@@ -341,7 +582,7 @@ export function initDatabase() {
         features: JSON.stringify([
           'Large clear-span structural engineering',
           'Advanced facade curtain walls and solar shading',
-          'High-capacity MEP (Mechanical, Electrical, Plumbing) integration',
+          'High-capacity MEP integration',
           'Fire safety, accessibility, and emergency compliance',
           'Rigorous on-site safety management protocols'
         ]),
@@ -443,19 +684,17 @@ export function initDatabase() {
       }
     ];
 
-    const insertService = db.prepare(`
-      INSERT INTO services (slug, title, shortDesc, fullDesc, iconName, image, features, processSteps)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
     for (const s of initialServices) {
-      insertService.run(s.slug, s.title, s.shortDesc, s.fullDesc, s.iconName, s.image, s.features, s.processSteps);
+      await db.execute(`
+        INSERT INTO services (slug, title, shortDesc, fullDesc, iconName, image, features, processSteps)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [s.slug, s.title, s.shortDesc, s.fullDesc, s.iconName, s.image, s.features, s.processSteps]);
     }
   }
 
-  // Seed FAQs if empty
-  const faqCount = db.prepare('SELECT count(*) as count FROM faqs').get() as { count: number };
-  if (faqCount.count === 0) {
+  // 5. Seed FAQs
+  const faqCount = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM faqs');
+  if (Number(faqCount?.count ?? 0) === 0) {
     const initialFaqs = [
       {
         question: 'What types of construction projects do you handle?',
@@ -507,15 +746,16 @@ export function initDatabase() {
       }
     ];
 
-    const insertFaq = db.prepare('INSERT INTO faqs (question, answer, category, displayOrder) VALUES (?, ?, ?, ?)');
     for (const f of initialFaqs) {
-      insertFaq.run(f.question, f.answer, f.category, f.displayOrder);
+      await db.execute('INSERT INTO faqs (question, answer, category, displayOrder) VALUES (?, ?, ?, ?)', [
+        f.question, f.answer, f.category, f.displayOrder
+      ]);
     }
   }
 
-  // Seed Testimonials Placeholder (Clearly identified demonstration content as instructed)
-  const testimonialCount = db.prepare('SELECT count(*) as count FROM testimonials').get() as { count: number };
-  if (testimonialCount.count === 0) {
+  // 6. Seed Testimonials
+  const testimonialCount = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM testimonials');
+  if (Number(testimonialCount?.count ?? 0) === 0) {
     const initialTestimonials = [
       {
         clientName: 'Demonstration Client — Residential Villa',
@@ -546,83 +786,17 @@ export function initDatabase() {
       }
     ];
 
-    const insertTestimonial = db.prepare(`
-      INSERT INTO testimonials (clientName, projectType, feedback, rating, location, isVerified, displayOrder)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
     for (const t of initialTestimonials) {
-      insertTestimonial.run(t.clientName, t.projectType, t.feedback, t.rating, t.location, t.isVerified, t.displayOrder);
+      await db.execute(`
+        INSERT INTO testimonials (clientName, projectType, feedback, rating, location, isVerified, displayOrder)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `, [t.clientName, t.projectType, t.feedback, t.rating, t.location, t.isVerified, t.displayOrder]);
     }
   }
 
-  // Seed sample initial enquiries so the Admin Dashboard has realistic, actionable data
-  const enquiryCount = db.prepare('SELECT count(*) as count FROM enquiries').get() as { count: number };
-  if (enquiryCount.count === 0) {
-    const sampleEnquiries = [
-      {
-        refCode: 'RG-2026-7841',
-        fullName: 'Vikramaditya Sharma',
-        phone: '+91 98234 11223',
-        email: 'vikram.sharma@example.com',
-        projectLocation: 'North Hill Sector 12, Metro City',
-        projectType: 'New House Construction',
-        plotArea: '3,600 sq.ft.',
-        budget: '₹50 Lakhs–₹1 Crore',
-        expectedStartDate: 'Next 30 Days',
-        projectDescription: 'Looking to construct a 3-storey contemporary independent villa with natural stone cladding, double-height foyer, and basement parking.',
-        preferredContactMethod: 'Phone',
-        status: 'New',
-        adminNotes: 'High priority lead. Client already owns clear-title plot.'
-      },
-      {
-        refCode: 'RG-2026-5120',
-        fullName: 'Dr. Ananya Sen',
-        phone: '+91 97112 88440',
-        email: 'ananya.sen@example.com',
-        projectLocation: 'Greenwood Park, East Enclave',
-        projectType: 'Renovation',
-        plotArea: '2,400 sq.ft.',
-        budget: '₹25–50 Lakhs',
-        expectedStartDate: 'Within 2 Months',
-        projectDescription: 'Complete structural remodel of an ancestral residence. Need to remove two central load-bearing walls and add steel support beams with fluted oak interior finishes.',
-        preferredContactMethod: 'WhatsApp',
-        status: 'Consultation Scheduled',
-        adminNotes: 'Architectural consultation scheduled for Saturday 11 AM.'
-      },
-      {
-        refCode: 'RG-2026-9032',
-        fullName: 'Rajesh Mehra',
-        phone: '+91 99887 66554',
-        email: 'rajesh.mehra@apextech.in',
-        projectLocation: 'CBD Tech Park Phase 3',
-        projectType: 'Commercial Building',
-        plotArea: '18,000 sq.ft.',
-        budget: 'Above ₹1 Crore',
-        expectedStartDate: 'Immediately',
-        projectDescription: 'Corporate branch office requiring commercial grade structural construction, modern glass facade curtain wall, and green building efficiency standards.',
-        preferredContactMethod: 'Email',
-        status: 'Quotation Sent',
-        adminNotes: 'Detailed preliminary bill of quantities and proposal sent on Oct 28.'
-      }
-    ];
-
-    const insertEnquiry = db.prepare(`
-      INSERT INTO enquiries (refCode, fullName, phone, email, projectLocation, projectType, plotArea, budget, expectedStartDate, projectDescription, preferredContactMethod, status, adminNotes)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    for (const e of sampleEnquiries) {
-      insertEnquiry.run(
-        e.refCode, e.fullName, e.phone, e.email, e.projectLocation,
-        e.projectType, e.plotArea, e.budget, e.expectedStartDate,
-        e.projectDescription, e.preferredContactMethod, e.status, e.adminNotes
-      );
-    }
-  }
-
-  // Seed Gallery if empty
-  const galleryCount = db.prepare('SELECT count(*) as count FROM gallery').get() as { count: number };
-  if (galleryCount.count === 0) {
+  // 7. Seed Gallery
+  const galleryCount = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM gallery');
+  if (Number(galleryCount?.count ?? 0) === 0) {
     const initialGallery = [
       {
         title: 'RG Architectural Design & Engineering Studio',
@@ -674,15 +848,12 @@ export function initDatabase() {
       }
     ];
 
-    const insertGallery = db.prepare(`
-      INSERT INTO gallery (title, category, description, imageUrl, displayOrder, featured)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-
     for (const g of initialGallery) {
-      insertGallery.run(g.title, g.category, g.description, g.imageUrl, g.displayOrder, g.featured);
+      await db.execute(`
+        INSERT INTO gallery (title, category, description, imageUrl, displayOrder, featured)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `, [g.title, g.category, g.description, g.imageUrl, g.displayOrder, g.featured]);
     }
+    console.log('✔ Office Showcase gallery items seeded.');
   }
-
-  console.log('✔ Database initialized & fully seeded with demonstration data.');
 }

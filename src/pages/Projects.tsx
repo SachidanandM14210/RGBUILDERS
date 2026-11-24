@@ -1,7 +1,7 @@
-﻿import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
 import { ProjectCard } from '../components/ProjectCard';
 import { SEO } from '../components/SEO';
-import { api } from '../lib/api';
+import { api, useRealtimeSync } from '../lib/api';
 import { Project } from '../types';
 import { Search, Sparkles, AlertCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -12,14 +12,17 @@ export function Projects() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const fetchProjects = useCallback(() => {
     api.getProjects().then((res) => {
       if (res.success) {
         setProjects(res.projects);
       }
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
   }, []);
+
+  // Automatic real-time synchronization
+  useRealtimeSync(fetchProjects, 20000);
 
   const categories = ['All', 'Residential', 'Commercial', 'Villas', 'Renovation', 'Architectural Design', 'Turnkey Construction'];
 

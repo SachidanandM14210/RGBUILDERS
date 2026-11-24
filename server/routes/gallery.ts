@@ -5,7 +5,7 @@ import { requireAdmin } from '../middleware/auth';
 const router = Router();
 
 // GET /api/gallery - Public list of gallery items
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const { category, featured } = req.query;
     let query = 'SELECT * FROM gallery WHERE 1=1';
@@ -21,7 +21,7 @@ router.get('/', (req, res) => {
     }
 
     query += ' ORDER BY displayOrder ASC, id DESC';
-    const gallery = db.prepare(query).all(...params);
+    const gallery = await db.query(query, params);
     res.json({ success: true, gallery });
   } catch (error) {
     console.error('Fetch gallery error:', error);
@@ -30,10 +30,10 @@ router.get('/', (req, res) => {
 });
 
 // GET /api/gallery/:id - Single gallery item
-router.get('/:id', (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const item = db.prepare('SELECT * FROM gallery WHERE id = ?').get(id);
+    const item = await db.queryOne('SELECT * FROM gallery WHERE id = ?', [id]);
     if (!item) {
       res.status(404).json({ success: false, message: 'Gallery item not found.' });
       return;
@@ -45,7 +45,7 @@ router.get('/:id', (req, res) => {
 });
 
 // POST /api/gallery - Admin create gallery item
-router.post('/', requireAdmin, (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const {
       title,
@@ -61,21 +61,19 @@ router.post('/', requireAdmin, (req, res) => {
       return;
     }
 
-    const insert = db.prepare(`
+    const result = await db.execute(`
       INSERT INTO gallery (title, category, description, imageUrl, displayOrder, featured)
       VALUES (?, ?, ?, ?, ?, ?)
-    `);
-
-    const result = insert.run(
+    `, [
       title,
       category,
       description || '',
       imageUrl,
       Number(displayOrder) || 0,
       featured ? 1 : 0
-    );
+    ]);
 
-    const newItem = db.prepare('SELECT * FROM gallery WHERE id = ?').get(result.lastInsertRowid);
+    const newItem = await db.queryOne('SELECT * FROM gallery WHERE id = ?', [result.lastInsertRowid]);
 
     res.status(201).json({
       success: true,
@@ -89,7 +87,7 @@ router.post('/', requireAdmin, (req, res) => {
 });
 
 // PUT /api/gallery/:id - Admin update gallery item
-router.put('/:id', requireAdmin, (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -101,13 +99,13 @@ router.put('/:id', requireAdmin, (req, res) => {
       featured
     } = req.body;
 
-    const current = db.prepare('SELECT * FROM gallery WHERE id = ?').get(id) as any;
+    const current = await db.queryOne('SELECT * FROM gallery WHERE id = ?', [id]) as any;
     if (!current) {
       res.status(404).json({ success: false, message: 'Gallery item not found.' });
       return;
     }
 
-    db.prepare(`
+    await db.execute(`
       UPDATE gallery SET
         title = ?,
         category = ?,
@@ -116,7 +114,7 @@ router.put('/:id', requireAdmin, (req, res) => {
         displayOrder = ?,
         featured = ?
       WHERE id = ?
-    `).run(
+    `, [
       title ?? current.title,
       category ?? current.category,
       description ?? current.description,
@@ -124,9 +122,9 @@ router.put('/:id', requireAdmin, (req, res) => {
       displayOrder !== undefined ? Number(displayOrder) : current.displayOrder,
       featured !== undefined ? (featured ? 1 : 0) : current.featured,
       id
-    );
+    ]);
 
-    const updated = db.prepare('SELECT * FROM gallery WHERE id = ?').get(id);
+    const updated = await db.queryOne('SELECT * FROM gallery WHERE id = ?', [id]);
 
     res.json({
       success: true,
@@ -140,10 +138,10 @@ router.put('/:id', requireAdmin, (req, res) => {
 });
 
 // DELETE /api/gallery/:id - Admin delete gallery item
-router.delete('/:id', requireAdmin, (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const result = db.prepare('DELETE FROM gallery WHERE id = ?').run(id);
+    const result = await db.execute('DELETE FROM gallery WHERE id = ?', [id]);
     if (result.changes === 0) {
       res.status(404).json({ success: false, message: 'Gallery item not found.' });
       return;
@@ -157,4 +155,3 @@ router.delete('/:id', requireAdmin, (req, res) => {
 });
 
 export default router;
-
