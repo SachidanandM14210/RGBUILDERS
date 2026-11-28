@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, MapPin, Phone, Mail, Clock, MessageSquare, ShieldCheck } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { ArrowUpRight, MapPin, Phone, Mail, Clock, MessageSquare, ShieldCheck, ArrowUp } from 'lucide-react';
 import { CompanySettings } from '../types';
 
 interface FooterProps {
@@ -14,7 +15,6 @@ export function Footer({ settings }: FooterProps) {
   const hours = settings?.businessHours || 'Monday – Saturday: 9:00 AM – 7:00 PM | Sunday: Closed';
   const whatsapp = settings?.whatsapp || '+919876543210';
 
-
   const quickLinks = [
     { name: 'Home', href: '/' },
     { name: 'Projects Portfolio', href: '/projects' },
@@ -25,6 +25,10 @@ export function Footer({ settings }: FooterProps) {
     { name: 'Contact Us', href: '/contact' },
   ];
 
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <footer className="bg-[#101010] text-zinc-300 border-t border-zinc-800/80 pt-16 pb-12 relative overflow-hidden">
       {/* Background architectural grid highlight */}
@@ -32,8 +36,8 @@ export function Footer({ settings }: FooterProps) {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 pb-14 border-b border-zinc-800/80">
-          {/* Brand Info (Col 1-4) */}
-          <div className="lg:col-span-4 flex flex-col justify-between">
+          {/* Brand Info (Col 1-5) */}
+          <div className="lg:col-span-5 flex flex-col justify-between">
             <div>
               <Link to="/" className="flex items-center gap-3 group inline-flex mb-5">
                 <div className="w-11 h-11 rounded-lg bg-[#171717] border border-white/20 flex items-center justify-center font-heading font-black text-2xl text-white group-hover:border-[#F28C28] transition-colors">
@@ -66,15 +70,17 @@ export function Footer({ settings }: FooterProps) {
             </div>
 
             <div className="mt-6 flex items-center gap-3">
-              <a
+              <motion.a
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
                 href={`https://wa.me/${whatsapp.replace(/[^0-9]/g, '')}?text=${encodeURIComponent('Hello RG BUILDERS ENGINEERS AND CONTRACTORS, I would like to discuss a construction project.')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#25D366] text-xs font-semibold px-3.5 py-2 rounded-lg border border-[#25D366]/30 transition-all"
+                className="inline-flex items-center gap-2 bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#25D366] text-xs font-semibold px-3.5 py-2 rounded-lg border border-[#25D366]/30 transition-colors"
               >
                 <MessageSquare className="w-4 h-4" />
                 <span>Chat on WhatsApp</span>
-              </a>
+              </motion.a>
 
               <Link
                 to="/admin/login"
@@ -86,8 +92,8 @@ export function Footer({ settings }: FooterProps) {
             </div>
           </div>
 
-          {/* Quick Links (Col 5-7) */}
-          <div className="lg:col-span-2">
+          {/* Quick Links (Col 6-8) */}
+          <div className="lg:col-span-3">
             <h3 className="font-heading font-bold text-white text-sm uppercase tracking-wider mb-4 border-l-2 border-[#F28C28] pl-2.5">
               Explore
             </h3>
@@ -98,19 +104,32 @@ export function Footer({ settings }: FooterProps) {
                     to={link.href}
                     className="text-zinc-400 hover:text-white transition-colors flex items-center gap-1 group"
                   >
-                    <span className="group-hover:translate-x-1 transition-transform">{link.name}</span>
+                    <span className="group-hover:translate-x-1.5 transition-transform duration-200">{link.name}</span>
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
 
+          {/* Contact Information (Col 9-12) */}
+          <div className="lg:col-span-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-heading font-bold text-white text-sm uppercase tracking-wider border-l-2 border-[#F28C28] pl-2.5">
+                Headquarters
+              </h3>
+              <motion.button
+                whileHover={{ y: -3, scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                type="button"
+                onClick={scrollToTop}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800/80 hover:bg-[#F28C28] text-zinc-400 hover:text-black text-xs font-mono transition-colors shadow-sm"
+                title="Scroll back to top"
+              >
+                <span>Back to Top</span>
+                <ArrowUp className="w-3.5 h-3.5" />
+              </motion.button>
+            </div>
 
-          {/* Contact Information (Col 10-12) */}
-          <div className="lg:col-span-3">
-            <h3 className="font-heading font-bold text-white text-sm uppercase tracking-wider mb-4 border-l-2 border-[#F28C28] pl-2.5">
-              Headquarters
-            </h3>
             <ul className="space-y-3.5 text-sm">
               <li className="flex items-start gap-3 text-zinc-400">
                 <MapPin className="w-4 h-4 text-[#F28C28] shrink-0 mt-1" />
@@ -135,13 +154,15 @@ export function Footer({ settings }: FooterProps) {
             </ul>
 
             <div className="mt-5">
-              <Link
-                to="/quote"
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold text-xs py-2.5 px-4 rounded-lg shadow-md transition-all"
-              >
-                <span>Request a Free Quote</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </Link>
+              <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                <Link
+                  to="/quote"
+                  className="w-full inline-flex items-center justify-center gap-2 bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold text-xs py-2.5 px-4 rounded-lg shadow-md shadow-[#F28C28]/20 transition-colors"
+                >
+                  <span>Request a Free Quote</span>
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </Link>
+              </motion.div>
             </div>
           </div>
         </div>

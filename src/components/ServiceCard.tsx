@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowUpRight, Home, Building2, Compass, Hammer, ClipboardCheck, KeyRound } from 'lucide-react';
 import { Service } from '../types';
 
@@ -20,19 +21,23 @@ export function ServiceCard({ service }: ServiceCardProps) {
   const IconComponent = iconMap[service.iconName] || Building2;
 
   return (
-    <div className="group relative bg-white rounded-2xl overflow-hidden border border-[#E5E3DD] shadow-sm hover:shadow-xl hover:border-[#F28C28]/40 transition-all duration-300 flex flex-col justify-between">
+    <motion.div
+      whileHover={{ y: -6 }}
+      transition={{ type: 'spring', stiffness: 300, damping: 25 }}
+      className="group relative bg-white rounded-2xl overflow-hidden border border-[#E5E3DD] shadow-sm hover:shadow-2xl hover:border-[#F28C28]/50 transition-colors duration-300 flex flex-col justify-between"
+    >
       {/* Top Image Preview with Architectural Vignette */}
       <div className="relative h-56 overflow-hidden bg-zinc-900">
         <img
           src={service.image}
           alt={service.title}
-          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+          className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-108"
           loading="lazy"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
         {/* Floating Category Icon */}
-        <div className="absolute bottom-4 left-4 w-11 h-11 rounded-xl bg-[#171717]/90 backdrop-blur-md border border-white/20 flex items-center justify-center text-[#F28C28] shadow-lg">
+        <div className="absolute bottom-4 left-4 w-11 h-11 rounded-xl bg-[#171717]/90 backdrop-blur-md border border-white/20 flex items-center justify-center text-[#F28C28] shadow-lg group-hover:scale-110 transition-transform duration-300">
           <IconComponent className="w-5 h-5" />
         </div>
       </div>
@@ -61,6 +66,6 @@ export function ServiceCard({ service }: ServiceCardProps) {
           </span>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

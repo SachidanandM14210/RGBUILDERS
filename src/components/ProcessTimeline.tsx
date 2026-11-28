@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { MessageSquare, Compass, FileSpreadsheet, HardHat, CheckCircle2, Key, ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Reveal, StaggerContainer, StaggerItem } from './motion/Reveal';
 
 const steps = [
   {
@@ -64,15 +65,23 @@ export function ProcessTimeline() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}
         <div className="max-w-3xl mb-16">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-4 border border-white/10">
-            <span>Engineering Discipline</span>
-          </div>
-          <h2 className="text-3xl sm:text-5xl font-heading font-extrabold tracking-tight mb-4">
-            FROM FIRST IDEA TO FINAL HANDOVER.
-          </h2>
-          <p className="text-base sm:text-lg text-zinc-400 leading-relaxed">
-            Our systematic 6-step project lifecycle eliminates uncertainty, ensuring every milestone is delivered on schedule, on budget, and to architectural perfection.
-          </p>
+          <Reveal direction="down">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-4 border border-white/10">
+              <span>Engineering Discipline</span>
+            </div>
+          </Reveal>
+
+          <Reveal direction="left" delay={0.1}>
+            <h2 className="text-3xl sm:text-5xl font-heading font-extrabold tracking-tight mb-4">
+              FROM FIRST IDEA TO FINAL HANDOVER.
+            </h2>
+          </Reveal>
+
+          <Reveal direction="up" delay={0.2}>
+            <p className="text-base sm:text-lg text-zinc-400 leading-relaxed">
+              Our systematic 6-step project lifecycle eliminates uncertainty, ensuring every milestone is delivered on schedule, on budget, and to architectural perfection.
+            </p>
+          </Reveal>
         </div>
 
         {/* Step Progress Bar (Desktop Interactive) */}
@@ -82,18 +91,20 @@ export function ProcessTimeline() {
             const Icon = s.icon;
             const isSelected = activeStep === idx;
             return (
-              <button
+              <motion.button
                 key={s.step}
                 type="button"
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.96 }}
                 onClick={() => setActiveStep(idx)}
                 className={`relative z-10 flex flex-col items-center text-center p-3 rounded-xl transition-all duration-300 focus:outline-none ${
-                  isSelected ? 'bg-white/10 shadow-lg scale-105' : 'hover:bg-white/5 opacity-70 hover:opacity-100'
+                  isSelected ? 'bg-white/10 shadow-lg' : 'hover:bg-white/5 opacity-70 hover:opacity-100'
                 }`}
               >
                 <div
                   className={`w-12 h-12 rounded-xl flex items-center justify-center font-heading font-bold text-sm mb-3 transition-colors ${
                     isSelected
-                      ? 'bg-[#F28C28] text-[#171717] shadow-lg shadow-[#F28C28]/30'
+                      ? 'bg-[#F28C28] text-[#171717] shadow-lg shadow-[#F28C28]/30 scale-105'
                       : 'bg-[#222222] text-zinc-400 border border-zinc-700'
                   }`}
                 >
@@ -105,49 +116,60 @@ export function ProcessTimeline() {
                 <span className="text-xs font-heading font-semibold text-white line-clamp-1">
                   {s.title}
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
 
         {/* Desktop Step Highlight Card */}
-        <div className="hidden lg:block bg-[#1f1f1f] rounded-2xl border border-zinc-800 p-8 shadow-2xl">
-          <div className="grid grid-cols-12 gap-8 items-center">
-            <div className="col-span-8">
-              <div className="inline-flex items-center gap-2 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-2">
-                <span>Phase {steps[activeStep].step}</span>
-                <span>&middot;</span>
-                <span>{steps[activeStep].subtitle}</span>
+        <div className="hidden lg:block bg-[#1f1f1f] rounded-2xl border border-zinc-800 p-8 shadow-2xl relative overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeStep}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+              className="grid grid-cols-12 gap-8 items-center"
+            >
+              <div className="col-span-8">
+                <div className="inline-flex items-center gap-2 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-2">
+                  <span>Phase {steps[activeStep].step}</span>
+                  <span>&middot;</span>
+                  <span>{steps[activeStep].subtitle}</span>
+                </div>
+                <h3 className="text-2xl font-heading font-bold text-white mb-3">
+                  {steps[activeStep].title}
+                </h3>
+                <p className="text-zinc-300 text-base leading-relaxed mb-6">
+                  {steps[activeStep].description}
+                </p>
+                <div className="p-4 rounded-xl bg-black/40 border border-zinc-800 text-xs text-zinc-300 flex items-center gap-3">
+                  <span className="font-mono text-[#F28C28] uppercase tracking-wider font-semibold">
+                    Key Deliverable:
+                  </span>
+                  <span className="text-white font-medium">{steps[activeStep].deliverable}</span>
+                </div>
               </div>
-              <h3 className="text-2xl font-heading font-bold text-white mb-3">
-                {steps[activeStep].title}
-              </h3>
-              <p className="text-zinc-300 text-base leading-relaxed mb-6">
-                {steps[activeStep].description}
-              </p>
-              <div className="p-4 rounded-xl bg-black/40 border border-zinc-800 text-xs text-zinc-300 flex items-center gap-3">
-                <span className="font-mono text-[#F28C28] uppercase tracking-wider font-semibold">
-                  Key Deliverable:
+              <div className="col-span-4 flex flex-col justify-center items-center p-6 bg-black/30 rounded-xl border border-zinc-800/80 text-center">
+                <span className="text-6xl font-heading font-black text-white/10 mb-2">
+                  {steps[activeStep].step}
                 </span>
-                <span className="text-white font-medium">{steps[activeStep].deliverable}</span>
+                <span className="text-xs font-mono text-zinc-400 uppercase tracking-widest mb-4">
+                  Structured Governance
+                </span>
+                <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }} className="w-full">
+                  <Link
+                    to="/quote"
+                    className="w-full inline-flex items-center justify-center gap-2 bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold text-xs py-2.5 px-4 rounded-lg shadow-md transition-all shadow-[#F28C28]/20"
+                  >
+                    <span>Initiate This Step</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </motion.div>
               </div>
-            </div>
-            <div className="col-span-4 flex flex-col justify-center items-center p-6 bg-black/30 rounded-xl border border-zinc-800/80 text-center">
-              <span className="text-6xl font-heading font-black text-white/10 mb-2">
-                {steps[activeStep].step}
-              </span>
-              <span className="text-xs font-mono text-zinc-400 uppercase tracking-widest mb-4">
-                Structured Governance
-              </span>
-              <Link
-                to="/quote"
-                className="w-full inline-flex items-center justify-center gap-2 bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold text-xs py-2.5 px-4 rounded-lg transition-colors"
-              >
-                <span>Initiate This Step</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Mobile Vertical Timeline */}
@@ -156,7 +178,7 @@ export function ProcessTimeline() {
             const Icon = s.icon;
             return (
               <div key={s.step} className="relative group">
-                <div className="absolute -left-[35px] top-1 w-8 h-8 rounded-lg bg-[#222222] border border-zinc-700 flex items-center justify-center text-[#F28C28] text-xs font-bold">
+                <div className="absolute -left-[35px] top-1 w-8 h-8 rounded-lg bg-[#222222] border border-zinc-700 flex items-center justify-center text-[#F28C28] text-xs font-bold shadow-md">
                   <Icon className="w-4 h-4" />
                 </div>
                 <div className="bg-[#1f1f1f] rounded-xl p-5 border border-zinc-800">

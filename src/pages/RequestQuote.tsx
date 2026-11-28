@@ -1,5 +1,6 @@
-﻿import React, { useState, useEffect } from 'react';
+﻿import React, { useState } from 'react';
 import { useLocation, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   FileText,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { SEO } from '../components/SEO';
 import { api } from '../lib/api';
+import { Reveal } from '../components/motion/Reveal';
 
 export function RequestQuote() {
   const location = useLocation();
@@ -155,15 +157,23 @@ export function RequestQuote() {
         <div className="absolute inset-0 bg-grid-dark opacity-30 pointer-events-none" />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-4 border border-white/15">
-              <span>Transparent Project Planning</span>
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-heading font-extrabold tracking-tight leading-tight mb-4">
-              PROJECT ENQUIRY &amp; <span className="text-[#F28C28]">FREE QUOTATION</span>
-            </h1>
-            <p className="text-base sm:text-lg text-zinc-300 font-light leading-relaxed">
-              Every landmark starts with a blueprint. Share your site parameters and architectural goals below to receive a customized technical proposal.
-            </p>
+            <Reveal direction="down">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-4 border border-white/15">
+                <span>Transparent Project Planning</span>
+              </div>
+            </Reveal>
+
+            <Reveal direction="left" delay={0.1}>
+              <h1 className="text-3xl sm:text-5xl font-heading font-extrabold tracking-tight leading-tight mb-4">
+                PROJECT ENQUIRY &amp; <span className="text-[#F28C28]">FREE QUOTATION</span>
+              </h1>
+            </Reveal>
+
+            <Reveal direction="up" delay={0.2}>
+              <p className="text-base sm:text-lg text-zinc-300 font-light leading-relaxed">
+                Every landmark starts with a blueprint. Share your site parameters and architectural goals below to receive a customized technical proposal.
+              </p>
+            </Reveal>
           </div>
         </div>
       </section>
@@ -171,6 +181,7 @@ export function RequestQuote() {
       {/* Main Form Body */}
       <section className="py-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Reveal direction="up">
           {successData ? (
             /* Success State */
             <div className="bg-white rounded-3xl p-8 sm:p-14 border border-[#E5E3DD] shadow-2xl text-center space-y-6 animate-in zoom-in-95 duration-300">
@@ -477,11 +488,13 @@ export function RequestQuote() {
                 </div>
 
                 {/* Submit Button */}
-                <button
+                <motion.button
+                  whileHover={{ scale: 1.02, y: -1 }}
+                  whileTap={{ scale: 0.98 }}
                   type="submit"
                   disabled={submitting}
                   id="quote-form-submit-btn"
-                  className="w-full bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-black text-base py-4 px-8 rounded-xl shadow-xl shadow-[#F28C28]/25 flex items-center justify-center gap-3 transition-all hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50"
+                  className="w-full bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-black text-base py-4 px-8 rounded-xl shadow-xl shadow-[#F28C28]/25 flex items-center justify-center gap-3 transition-colors disabled:opacity-50"
                 >
                   {submitting ? (
                     <span>Registering Technical Brief...</span>
@@ -491,10 +504,11 @@ export function RequestQuote() {
                       <Send className="w-5 h-5 text-[#171717]" />
                     </>
                   )}
-                </button>
+                </motion.button>
               </form>
             </div>
           )}
+          </Reveal>
         </div>
       </section>
     </div>
