@@ -24,14 +24,19 @@ import {
   Camera,
   ImagePlus,
   Loader2,
-  Star
+  Star,
+  FileText,
+  Building2,
+  Sparkles,
+  ShieldCheck,
+  HeartHandshake
 } from 'lucide-react';
 import { SEO } from '../components/SEO';
 import { api } from '../lib/api';
 import { Enquiry, Project, FAQ, CompanySettings, GalleryItem } from '../types';
 
 export function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<'overview' | 'enquiries' | 'projects' | 'gallery' | 'faqs' | 'settings'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'enquiries' | 'projects' | 'gallery' | 'faqs' | 'about' | 'settings'>('overview');
 
   // Stats state
   const [stats, setStats] = useState<any>(null);
@@ -209,7 +214,7 @@ export function AdminDashboard() {
     }
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: 'project' | 'gallery') => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, target: 'project' | 'gallery' | 'about') => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingImage(true);
@@ -220,6 +225,8 @@ export function AdminDashboard() {
           setEditingProject({ ...editingProject, coverImage: res.url });
         } else if (target === 'gallery' && editingGalleryItem) {
           setEditingGalleryItem({ ...editingGalleryItem, imageUrl: res.url });
+        } else if (target === 'about' && settings) {
+          setSettings({ ...settings, aboutImage: res.url });
         }
         notify('Photo uploaded successfully.');
       }
@@ -308,6 +315,7 @@ export function AdminDashboard() {
           { key: 'projects', label: `Projects (${projects.length})`, icon: FolderKanban },
           { key: 'gallery', label: `Office Gallery (${gallery.length})`, icon: Images },
           { key: 'faqs', label: `FAQs (${faqs.length})`, icon: HelpCircle },
+          { key: 'about', label: 'About Us Content', icon: FileText },
           { key: 'settings', label: 'Company Settings', icon: Settings },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -789,7 +797,302 @@ export function AdminDashboard() {
         </div>
       )}
 
-      {/* TAB 6: COMPANY SETTINGS */}
+      {/* TAB: ABOUT US CONTENT MANAGEMENT */}
+      {activeTab === 'about' && settings && (
+        <div className="max-w-4xl bg-zinc-900 p-8 rounded-3xl border border-zinc-800 space-y-8 animate-in fade-in duration-200">
+          <div className="border-b border-zinc-800 pb-5">
+            <h3 className="font-heading font-bold text-xl text-white">About Us Page Content &amp; Story</h3>
+            <p className="text-xs text-zinc-400 mt-1">
+              Customize all headings, brand narrative, showcase photography, core principles, mission &amp; vision, and milestone statistics on your live About page.
+            </p>
+          </div>
+
+          <form onSubmit={handleSaveSettings} className="space-y-8">
+            {/* Section 1: Hero Banner */}
+            <div className="space-y-4 bg-black/40 p-5 rounded-2xl border border-zinc-800">
+              <h4 className="text-sm font-heading font-bold text-[#F28C28] uppercase tracking-wider flex items-center gap-2">
+                <Sparkles className="w-4 h-4" />
+                <span>1. Hero Header Banner</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Badge Tagline</label>
+                  <input
+                    type="text"
+                    value={settings.aboutBadge || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutBadge: e.target.value })}
+                    placeholder="e.g. Our Identity & Purpose"
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Main Banner Heading</label>
+                  <input
+                    type="text"
+                    value={settings.aboutHeroTitle || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutHeroTitle: e.target.value })}
+                    placeholder="e.g. MORE THAN BUILDINGS. WE BUILD TRUST."
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Hero Subtitle / Lead Paragraph</label>
+                <textarea
+                  rows={2}
+                  value={settings.aboutHeroSubtitle || ''}
+                  onChange={(e) => setSettings({ ...settings, aboutHeroSubtitle: e.target.value })}
+                  placeholder="Lead narrative beneath the main header..."
+                  className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                />
+              </div>
+            </div>
+
+            {/* Section 2: Key Milestones / Statistics Ribbon */}
+            <div className="space-y-4 bg-black/40 p-5 rounded-2xl border border-zinc-800">
+              <h4 className="text-sm font-heading font-bold text-[#F28C28] uppercase tracking-wider flex items-center gap-2">
+                <Clock className="w-4 h-4" />
+                <span>2. Key Milestone Counters</span>
+              </h4>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-[11px] font-mono text-zinc-400 mb-1">Years Experience</label>
+                  <input
+                    type="text"
+                    value={settings.aboutStatExperience || '15+'}
+                    onChange={(e) => setSettings({ ...settings, aboutStatExperience: e.target.value })}
+                    placeholder="15+"
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono text-zinc-400 mb-1">Projects Delivered</label>
+                  <input
+                    type="text"
+                    value={settings.aboutStatProjects || '120+'}
+                    onChange={(e) => setSettings({ ...settings, aboutStatProjects: e.target.value })}
+                    placeholder="120+"
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono text-zinc-400 mb-1">Client Trust Rate</label>
+                  <input
+                    type="text"
+                    value={settings.aboutStatClients || '100%'}
+                    onChange={(e) => setSettings({ ...settings, aboutStatClients: e.target.value })}
+                    placeholder="100%"
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-mono text-zinc-400 mb-1">Material Quality Test</label>
+                  <input
+                    type="text"
+                    value={settings.aboutStatQuality || '100%'}
+                    onChange={(e) => setSettings({ ...settings, aboutStatQuality: e.target.value })}
+                    placeholder="100%"
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-bold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Section 3: Brand Narrative & Standards Photography */}
+            <div className="space-y-4 bg-black/40 p-5 rounded-2xl border border-zinc-800">
+              <h4 className="text-sm font-heading font-bold text-[#F28C28] uppercase tracking-wider flex items-center gap-2">
+                <Building2 className="w-4 h-4" />
+                <span>3. Brand Narrative &amp; Standards Photography</span>
+              </h4>
+
+              <div>
+                <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Story Section Heading</label>
+                <input
+                  type="text"
+                  value={settings.aboutStoryHeading || ''}
+                  onChange={(e) => setSettings({ ...settings, aboutStoryHeading: e.target.value })}
+                  placeholder="e.g. ARCHITECTURAL PRECISION · CIVIL INTEGRITY"
+                  className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white font-bold"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Narrative Paragraph 1</label>
+                  <textarea
+                    rows={4}
+                    value={settings.aboutStoryP1 || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutStoryP1: e.target.value })}
+                    placeholder="First narrative paragraph..."
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Narrative Paragraph 2</label>
+                  <textarea
+                    rows={4}
+                    value={settings.aboutStoryP2 || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutStoryP2: e.target.value })}
+                    placeholder="Second narrative paragraph..."
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Philosophy Highlight Quote</label>
+                <input
+                  type="text"
+                  value={settings.aboutPhilosophyQuote || ''}
+                  onChange={(e) => setSettings({ ...settings, aboutPhilosophyQuote: e.target.value })}
+                  placeholder="A building is not merely reinforced steel..."
+                  className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white italic"
+                />
+              </div>
+
+              {/* Showcase Image with Upload and URL Input */}
+              <div className="space-y-2 pt-2">
+                <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Showcase Photograph</label>
+                <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+                  <input
+                    type="text"
+                    value={settings.aboutImage || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutImage: e.target.value })}
+                    placeholder="/images/residence.jpg or upload below"
+                    className="flex-1 w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-white font-mono"
+                  />
+                  <label className="cursor-pointer bg-[#F28C28] hover:bg-[#E07B17] text-black px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition-colors shadow">
+                    {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin text-black" /> : <Upload className="w-4 h-4 text-black" />}
+                    <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleImageUpload(e, 'about')}
+                      disabled={uploadingImage}
+                    />
+                  </label>
+                </div>
+                {settings.aboutImage && (
+                  <div className="relative w-48 h-32 rounded-xl overflow-hidden border border-zinc-700 bg-black mt-2">
+                    <img src={settings.aboutImage} alt="About preview" className="w-full h-full object-cover" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Section 4: Three Core Principles */}
+            <div className="space-y-4 bg-black/40 p-5 rounded-2xl border border-zinc-800">
+              <h4 className="text-sm font-heading font-bold text-[#F28C28] uppercase tracking-wider flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4" />
+                <span>4. Three Core Principles</span>
+              </h4>
+
+              {/* Principle 01 */}
+              <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-heading font-black text-xs text-[#F28C28] bg-black px-2 py-0.5 rounded">01</span>
+                  <input
+                    type="text"
+                    value={settings.aboutPrinciple1Title || 'QUALITY FIRST'}
+                    onChange={(e) => setSettings({ ...settings, aboutPrinciple1Title: e.target.value })}
+                    className="flex-1 bg-[#171717] border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white font-bold"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={settings.aboutPrinciple1Desc || ''}
+                  onChange={(e) => setSettings({ ...settings, aboutPrinciple1Desc: e.target.value })}
+                  className="w-full bg-[#171717] border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-300"
+                />
+              </div>
+
+              {/* Principle 02 */}
+              <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-heading font-black text-xs text-[#F28C28] bg-black px-2 py-0.5 rounded">02</span>
+                  <input
+                    type="text"
+                    value={settings.aboutPrinciple2Title || 'BUILT ON TRUST'}
+                    onChange={(e) => setSettings({ ...settings, aboutPrinciple2Title: e.target.value })}
+                    className="flex-1 bg-[#171717] border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white font-bold"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={settings.aboutPrinciple2Desc || ''}
+                  onChange={(e) => setSettings({ ...settings, aboutPrinciple2Desc: e.target.value })}
+                  className="w-full bg-[#171717] border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-300"
+                />
+              </div>
+
+              {/* Principle 03 */}
+              <div className="p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+                <div className="flex items-center gap-2">
+                  <span className="font-heading font-black text-xs text-[#F28C28] bg-black px-2 py-0.5 rounded">03</span>
+                  <input
+                    type="text"
+                    value={settings.aboutPrinciple3Title || 'DESIGNED TO LAST'}
+                    onChange={(e) => setSettings({ ...settings, aboutPrinciple3Title: e.target.value })}
+                    className="flex-1 bg-[#171717] border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white font-bold"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={settings.aboutPrinciple3Desc || ''}
+                  onChange={(e) => setSettings({ ...settings, aboutPrinciple3Desc: e.target.value })}
+                  className="w-full bg-[#171717] border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-300"
+                />
+              </div>
+            </div>
+
+            {/* Section 5: Mission & Vision */}
+            <div className="space-y-4 bg-black/40 p-5 rounded-2xl border border-zinc-800">
+              <h4 className="text-sm font-heading font-bold text-[#F28C28] uppercase tracking-wider flex items-center gap-2">
+                <HeartHandshake className="w-4 h-4" />
+                <span>5. Mission &amp; Vision Statements</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Our Mission</label>
+                  <textarea
+                    rows={4}
+                    value={settings.aboutMission || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutMission: e.target.value })}
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-mono uppercase tracking-wider text-zinc-400 mb-1">Our Vision</label>
+                  <textarea
+                    rows={4}
+                    value={settings.aboutVision || ''}
+                    onChange={(e) => setSettings({ ...settings, aboutVision: e.target.value })}
+                    className="w-full bg-[#171717] border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Save Buttons & Feedback */}
+            <div className="pt-4 flex items-center justify-between border-t border-zinc-800">
+              <button
+                type="submit"
+                className="bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold text-xs py-3 px-7 rounded-xl flex items-center gap-2 shadow-lg hover:-translate-y-0.5 transition-all"
+              >
+                <Save className="w-4 h-4" />
+                <span>Save About Page Changes</span>
+              </button>
+              {settingsSaved && <span className="text-xs text-emerald-400 font-bold">✔ Saved to Database &amp; Synced!</span>}
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* TAB 7: COMPANY SETTINGS */}
       {activeTab === 'settings' && settings && (
         <div className="max-w-2xl bg-zinc-900 p-8 rounded-3xl border border-zinc-800 space-y-6 animate-in fade-in duration-200">
           <div>

@@ -386,34 +386,53 @@ async function seedData(): Promise<void> {
     console.log('✔ Master Admin account initialized: admin');
   }
 
-  // 2. Seed Company Settings
-  const settingsCheck = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM company_settings');
-  if (Number(settingsCheck?.count ?? 0) === 0) {
-    const defaultSettings: Record<string, string> = {
-      companyName: 'RG BUILDERS ENGINEERS AND CONTRACTORS',
-      tagline: 'Building Dreams. Creating Landmarks.',
-      secondaryTagline: 'Your Vision. Our Foundation.',
-      phone: '+91 98765 43210',
-      email: 'contact@rgconstruction.com',
-      whatsapp: '+919876543210',
-      address: 'RG Tower, Plot 42, Civil & Architectural Enclave, Phase 2, Metro City, India',
-      businessHours: 'Monday – Saturday: 9:00 AM – 7:00 PM (IST) | Sunday: Closed',
-      socialInstagram: 'https://instagram.com/rgconstruction',
-      socialLinkedIn: 'https://linkedin.com/company/rg-construction',
-      socialFacebook: 'https://facebook.com/rgconstruction',
-      rateStandardSqFt: '1850',
-      ratePremiumSqFt: '2400',
-      rateLuxurySqFt: '3200',
-    };
+  // 2. Seed Company Settings & About Content
+  const defaultSettings: Record<string, string> = {
+    companyName: 'RG BUILDERS ENGINEERS AND CONTRACTORS',
+    tagline: 'Building Dreams. Creating Landmarks.',
+    secondaryTagline: 'Your Vision. Our Foundation.',
+    phone: '+91 98765 43210',
+    email: 'contact@rgconstruction.com',
+    whatsapp: '+919876543210',
+    address: 'RG Tower, Plot 42, Civil & Architectural Enclave, Phase 2, Metro City, India',
+    businessHours: 'Monday – Saturday: 9:00 AM – 7:00 PM (IST) | Sunday: Closed',
+    socialInstagram: 'https://instagram.com/rgconstruction',
+    socialLinkedIn: 'https://linkedin.com/company/rg-construction',
+    socialFacebook: 'https://facebook.com/rgconstruction',
+    rateStandardSqFt: '1850',
+    ratePremiumSqFt: '2400',
+    rateLuxurySqFt: '3200',
 
-    for (const [key, value] of Object.entries(defaultSettings)) {
-      await db.execute(
-        'INSERT INTO company_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
-        [key, value]
-      );
-    }
-    console.log('✔ Company profile & contact settings seeded.');
+    // Dynamic About Page Defaults
+    aboutHeroTitle: 'MORE THAN BUILDINGS. WE BUILD TRUST.',
+    aboutHeroSubtitle: 'At RG BUILDERS ENGINEERS AND CONTRACTORS, every project begins with a vision. Our approach combines thoughtful planning, quality-focused execution, and careful attention to detail to create spaces designed around the people who use them.',
+    aboutBadge: 'Our Identity & Purpose',
+    aboutImage: '/images/residence.jpg',
+    aboutPhilosophyQuote: 'A building is not merely reinforced steel and poured concrete; it is a permanent backdrop to human lives, dreams, and enterprise. We construct with that gravity in mind.',
+    aboutStoryHeading: 'ARCHITECTURAL PRECISION · CIVIL INTEGRITY',
+    aboutStoryP1: 'RG BUILDERS ENGINEERS AND CONTRACTORS was established with a singular directive: to bridge the gap between ambitious architectural imagination and uncompromised on-ground civil execution. Far too often in the building industry, design vision is diluted during construction. We eliminate that divide by housing architectural concepts, structural calculations, and site management under unified leadership.',
+    aboutStoryP2: 'Whether creating a cantilevered luxury residence, executing a high-traffic commercial workspace, or revitalizing a heritage duplex, we approach every blueprint with reverence for precision, safety, and durability.',
+    aboutMission: 'To engineer and construct residential, commercial, and architectural landmarks of exceptional durability and beauty, providing clients with complete transparency, uncompromising safety, and single-point turnkey accountability.',
+    aboutVision: 'To be recognized as a premier construction and architectural engineering firm admired for design integrity, sustainable building practices, and lasting client relationships founded on unwavering trust.',
+    aboutPrinciple1Title: 'QUALITY FIRST',
+    aboutPrinciple1Desc: 'Rigorous material testing, branded structural rebar, controlled water-cement ratios, and laser-accurate leveling tolerances.',
+    aboutPrinciple2Title: 'BUILT ON TRUST',
+    aboutPrinciple2Desc: 'Unambiguous contracts, itemized bills of quantities (BOQ), milestone-based disbursements, and transparent progress reports with zero hidden surprises.',
+    aboutPrinciple3Title: 'DESIGNED TO LAST',
+    aboutPrinciple3Desc: 'Seismic-compliant engineering, advanced moisture and waterproofing barriers, thermal efficiency, and timeless structural proportions.',
+    aboutStatExperience: '15+',
+    aboutStatProjects: '120+',
+    aboutStatClients: '100%',
+    aboutStatQuality: '100%'
+  };
+
+  for (const [key, value] of Object.entries(defaultSettings)) {
+    await db.execute(
+      'INSERT INTO company_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+      [key, value]
+    );
   }
+  console.log('✔ Company profile, contact settings & dynamic about content verified in database.');
 
   // 3. Seed Projects
   const projectCount = await db.queryOne<{ count: number | string }>('SELECT count(*) as count FROM projects');

@@ -86,6 +86,28 @@ export interface CompanySettings {
   rateStandardSqFt?: string;
   ratePremiumSqFt?: string;
   rateLuxurySqFt?: string;
+
+  // Dynamic About Page Configuration
+  aboutHeroTitle?: string;
+  aboutHeroSubtitle?: string;
+  aboutBadge?: string;
+  aboutImage?: string;
+  aboutPhilosophyQuote?: string;
+  aboutStoryHeading?: string;
+  aboutStoryP1?: string;
+  aboutStoryP2?: string;
+  aboutMission?: string;
+  aboutVision?: string;
+  aboutPrinciple1Title?: string;
+  aboutPrinciple1Desc?: string;
+  aboutPrinciple2Title?: string;
+  aboutPrinciple2Desc?: string;
+  aboutPrinciple3Title?: string;
+  aboutPrinciple3Desc?: string;
+  aboutStatExperience?: string;
+  aboutStatProjects?: string;
+  aboutStatClients?: string;
+  aboutStatQuality?: string;
 }
 
 export interface AdminUser {

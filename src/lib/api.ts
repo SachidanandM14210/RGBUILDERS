@@ -357,7 +357,29 @@ const DEFAULT_SETTINGS: CompanySettings = {
   socialFacebook: 'https://facebook.com/rgconstruction',
   rateStandardSqFt: '1850',
   ratePremiumSqFt: '2400',
-  rateLuxurySqFt: '3200'
+  rateLuxurySqFt: '3200',
+
+  // Dynamic About Page Defaults
+  aboutHeroTitle: 'MORE THAN BUILDINGS. WE BUILD TRUST.',
+  aboutHeroSubtitle: 'At RG BUILDERS ENGINEERS AND CONTRACTORS, every project begins with a vision. Our approach combines thoughtful planning, quality-focused execution, and careful attention to detail to create spaces designed around the people who use them.',
+  aboutBadge: 'Our Identity & Purpose',
+  aboutImage: '/images/residence.jpg',
+  aboutPhilosophyQuote: 'A building is not merely reinforced steel and poured concrete; it is a permanent backdrop to human lives, dreams, and enterprise. We construct with that gravity in mind.',
+  aboutStoryHeading: 'ARCHITECTURAL PRECISION · CIVIL INTEGRITY',
+  aboutStoryP1: 'RG BUILDERS ENGINEERS AND CONTRACTORS was established with a singular directive: to bridge the gap between ambitious architectural imagination and uncompromised on-ground civil execution. Far too often in the building industry, design vision is diluted during construction. We eliminate that divide by housing architectural concepts, structural calculations, and site management under unified leadership.',
+  aboutStoryP2: 'Whether creating a cantilevered luxury residence, executing a high-traffic commercial workspace, or revitalizing a heritage duplex, we approach every blueprint with reverence for precision, safety, and durability.',
+  aboutMission: 'To engineer and construct residential, commercial, and architectural landmarks of exceptional durability and beauty, providing clients with complete transparency, uncompromising safety, and single-point turnkey accountability.',
+  aboutVision: 'To be recognized as a premier construction and architectural engineering firm admired for design integrity, sustainable building practices, and lasting client relationships founded on unwavering trust.',
+  aboutPrinciple1Title: 'QUALITY FIRST',
+  aboutPrinciple1Desc: 'Rigorous material testing, branded structural rebar, controlled water-cement ratios, and laser-accurate leveling tolerances.',
+  aboutPrinciple2Title: 'BUILT ON TRUST',
+  aboutPrinciple2Desc: 'Unambiguous contracts, itemized bills of quantities (BOQ), milestone-based disbursements, and transparent progress reports with zero hidden surprises.',
+  aboutPrinciple3Title: 'DESIGNED TO LAST',
+  aboutPrinciple3Desc: 'Seismic-compliant engineering, advanced moisture and waterproofing barriers, thermal efficiency, and timeless structural proportions.',
+  aboutStatExperience: '15+',
+  aboutStatProjects: '120+',
+  aboutStatClients: '100%',
+  aboutStatQuality: '100%'
 };
 
 function getLocalData<T>(key: string, defaultValue: T): T {
