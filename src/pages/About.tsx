@@ -1,4 +1,4 @@
-﻿import { useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -8,16 +8,15 @@ import {
   Building2,
   HardHat,
   Sparkles,
-  CheckCircle2,
   Award,
   Layers,
   Clock,
   Compass,
-  ArrowUpRight
 } from 'lucide-react';
 import { SEO } from '../components/SEO';
 import { api, useRealtimeSync } from '../lib/api';
 import { CompanySettings } from '../types';
+import { ScrollDownIndicator } from '../components/ScrollDownIndicator';
 
 export function About() {
   const context = useOutletContext<{ settings?: CompanySettings }>() || {};
@@ -88,43 +87,55 @@ export function About() {
         description="Discover the architectural philosophy, civil engineering standards, and commitment to transparency that drives RG BUILDERS ENGINEERS AND CONTRACTORS."
       />
 
-      {/* 1. Header Banner with Dynamic Stagger Animation */}
-      <section className="bg-[#171717] text-white py-20 relative overflow-hidden">
-        <div className="absolute inset-0 bg-grid-dark opacity-30 pointer-events-none" />
-        <div className="absolute top-1/2 right-10 -translate-y-1/2 w-96 h-96 bg-[#F28C28]/10 rounded-full blur-3xl pointer-events-none" />
+      {/* 1. Header Banner with Dynamic Stagger Animation & Luxury Scroll Down Indicator */}
+      <section className="bg-[#171717] text-white pt-20 pb-16 relative overflow-hidden min-h-[62vh] flex flex-col justify-between">
+        {/* Ambient Glow & Grid Accents */}
+        <div className="absolute inset-0 bg-grid-dark opacity-35 pointer-events-none" />
+        <div className="absolute top-1/2 right-10 -translate-y-1/2 w-[420px] h-[420px] bg-[#F28C28]/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-10 left-10 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none" />
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 w-full my-auto">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 25 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
+            transition={{ duration: 0.7 }}
             className="max-w-3xl"
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-5 border border-white/15">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md text-xs font-mono text-[#F28C28] uppercase tracking-wider mb-5 border border-white/15 shadow-sm">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{badge}</span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl font-heading font-extrabold tracking-tight leading-tight mb-5">
+            <h1 className="text-4xl sm:text-6xl lg:text-7xl font-heading font-extrabold tracking-tight leading-[1.08] mb-5">
               {heroTitle.includes('.') ? (
                 <>
                   {heroTitle.split('.')[0]}.{' '}
-                  <span className="text-[#F28C28]">{heroTitle.split('.').slice(1).join('.').trim()}</span>
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-zinc-200 to-[#F28C28]">
+                    {heroTitle.split('.').slice(1).join('.').trim()}
+                  </span>
                 </>
               ) : (
                 heroTitle
               )}
             </h1>
 
-            <p className="text-lg text-zinc-300 font-light leading-relaxed">
+            <p className="text-lg sm:text-xl text-zinc-300 font-light leading-relaxed max-w-2xl">
               {heroSubtitle}
             </p>
           </motion.div>
         </div>
+
+        {/* State-of-the-Art Luxury Scroll Down Indicator */}
+        <div className="relative z-20 flex justify-center pt-8 pb-2">
+          <ScrollDownIndicator
+            targetId="about-milestones"
+            label="SCROLL TO EXPLORE"
+          />
+        </div>
       </section>
 
       {/* 2. Interactive Milestone Stats Ribbon */}
-      <section className="bg-[#111111] border-b border-zinc-800 py-10 text-white relative z-20">
+      <section id="about-milestones" className="bg-[#111111] border-b border-zinc-800 py-12 text-white relative z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {stats.map((s, idx) => {
@@ -132,13 +143,14 @@ export function About() {
               return (
                 <motion.div
                   key={idx}
-                  initial={{ opacity: 0, y: 15 }}
+                  initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: idx * 0.1, duration: 0.5 }}
-                  className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 hover:border-[#F28C28]/40 transition-all flex items-center gap-4 group"
+                  viewport={{ once: true, margin: '-40px' }}
+                  transition={{ delay: idx * 0.1, duration: 0.55 }}
+                  whileHover={{ y: -4, borderColor: 'rgba(242, 140, 40, 0.5)' }}
+                  className="p-5 rounded-2xl bg-white/[0.03] border border-white/10 transition-all flex items-center gap-4 group cursor-default shadow-lg"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-[#171717] border border-zinc-700 flex items-center justify-center text-[#F28C28] group-hover:scale-110 transition-transform shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-[#171717] border border-zinc-700 flex items-center justify-center text-[#F28C28] group-hover:scale-110 group-hover:bg-[#F28C28] group-hover:text-black transition-all shrink-0">
                     <Icon className="w-5 h-5" />
                   </div>
                   <div>
@@ -157,15 +169,15 @@ export function About() {
       </section>
 
       {/* 3. Core Brand Narrative & Architectural Visuals */}
-      <section className="py-24">
+      <section id="about-story" className="py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
             
             {/* Visual (5 cols) */}
             <motion.div
-              initial={{ opacity: 0, x: -30 }}
+              initial={{ opacity: 0, x: -35 }}
               whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, margin: '-60px' }}
               transition={{ duration: 0.7 }}
               className="lg:col-span-5 space-y-6"
             >
@@ -173,22 +185,22 @@ export function About() {
                 <img
                   src={aboutImage}
                   alt="Architectural Standards"
-                  className="w-full h-[430px] object-cover transition-transform duration-700 group-hover:scale-105"
+                  className="w-full h-[450px] object-cover transition-transform duration-700 group-hover:scale-105"
                   loading="lazy"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent pointer-events-none" />
                 <div className="absolute bottom-5 left-5 right-5 text-white">
                   <span className="text-[11px] font-mono uppercase text-[#F28C28] tracking-widest block mb-1">
                     Turnkey Engineering
                   </span>
-                  <p className="text-xs text-zinc-300 font-light">
-                    Every blueprint is supervised with strict slab reinforcement benchmarks and laboratory testing.
+                  <p className="text-xs text-zinc-300 font-light leading-relaxed">
+                    Every blueprint is supervised with strict slab reinforcement benchmarks and accredited laboratory testing.
                   </p>
                 </div>
               </div>
 
-              <div className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm relative overflow-hidden">
-                <div className="w-1.5 h-full bg-[#F28C28] absolute left-0 top-0" />
+              <div className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm relative overflow-hidden group hover:shadow-md transition-shadow">
+                <div className="w-1.5 h-full bg-[#F28C28] absolute left-0 top-0 group-hover:w-2 transition-all" />
                 <div className="text-xs font-mono uppercase tracking-wider text-[#F28C28] font-semibold mb-2 pl-2">
                   Brand Philosophy
                 </div>
@@ -200,9 +212,9 @@ export function About() {
 
             {/* Narrative & Dynamic Principles (7 cols) */}
             <motion.div
-              initial={{ opacity: 0, x: 30 }}
+              initial={{ opacity: 0, x: 35 }}
               whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
+              viewport={{ once: true, margin: '-60px' }}
               transition={{ duration: 0.7 }}
               className="lg:col-span-7"
             >
@@ -226,14 +238,13 @@ export function About() {
               {/* Three Interactive Principles Cards */}
               <div className="space-y-4">
                 {principles.map((p, idx) => {
-                  const Icon = p.icon;
                   const isActive = activePrinciple === idx;
                   return (
                     <motion.div
                       key={p.num}
                       onClick={() => setActivePrinciple(idx)}
                       whileHover={{ scale: 1.01 }}
-                      className={`p-5 rounded-2xl border transition-all cursor-pointer ${
+                      className={`p-5 rounded-2xl border transition-all cursor-pointer select-none ${
                         isActive
                           ? 'bg-[#171717] text-white border-zinc-700 shadow-xl'
                           : 'bg-white text-[#171717] border-[#E5E3DD] hover:border-[#F28C28]/60 shadow-sm'
@@ -243,7 +254,7 @@ export function About() {
                         <div
                           className={`w-12 h-12 rounded-xl font-heading font-black text-base flex items-center justify-center shrink-0 transition-colors ${
                             isActive
-                              ? 'bg-[#F28C28] text-black'
+                              ? 'bg-[#F28C28] text-black shadow-md shadow-[#F28C28]/30'
                               : 'bg-[#171717] text-[#F28C28]'
                           }`}
                         >
@@ -282,14 +293,15 @@ export function About() {
             
             {/* Mission */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="p-8 sm:p-10 rounded-3xl bg-[#171717] text-white relative overflow-hidden flex flex-col justify-between group shadow-xl"
+              viewport={{ once: true, margin: '-60px' }}
+              transition={{ duration: 0.6 }}
+              className="p-8 sm:p-10 rounded-3xl bg-[#171717] text-white relative overflow-hidden flex flex-col justify-between group shadow-xl hover:shadow-2xl transition-all"
             >
-              <div className="absolute top-0 right-0 w-36 h-36 bg-[#F28C28]/10 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
+              <div className="absolute top-0 right-0 w-40 h-40 bg-[#F28C28]/15 rounded-full blur-2xl group-hover:scale-150 transition-transform duration-700" />
               <div>
-                <div className="w-12 h-12 rounded-xl bg-white/10 text-[#F28C28] flex items-center justify-center mb-6 border border-white/10">
+                <div className="w-12 h-12 rounded-xl bg-white/10 text-[#F28C28] flex items-center justify-center mb-6 border border-white/10 shadow-sm">
                   <Sparkles className="w-6 h-6" />
                 </div>
                 <h3 className="text-2xl font-heading font-bold mb-4 tracking-tight">OUR MISSION</h3>
@@ -305,14 +317,14 @@ export function About() {
 
             {/* Vision */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 25 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
+              viewport={{ once: true, margin: '-60px' }}
+              transition={{ delay: 0.15, duration: 0.6 }}
               className="p-8 sm:p-10 rounded-3xl bg-[#F7F6F2] border border-[#E5E3DD] text-[#171717] relative overflow-hidden flex flex-col justify-between group shadow-sm hover:shadow-md transition-shadow"
             >
               <div>
-                <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-6">
+                <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-6 shadow-sm">
                   <Building2 className="w-6 h-6" />
                 </div>
                 <h3 className="text-2xl font-heading font-bold mb-4 tracking-tight">OUR VISION</h3>
@@ -348,10 +360,14 @@ export function About() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <motion.div
-              whileHover={{ y: -4 }}
-              className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm hover:border-[#F28C28]/40 transition-all"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.05 }}
+              whileHover={{ y: -6, borderColor: 'rgba(242,140,40,0.5)' }}
+              className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm transition-all"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-4">
+              <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-4 shadow-sm">
                 <HardHat className="w-6 h-6" />
               </div>
               <h4 className="font-heading font-bold text-base text-[#171717] mb-2">
@@ -363,10 +379,14 @@ export function About() {
             </motion.div>
 
             <motion.div
-              whileHover={{ y: -4 }}
-              className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm hover:border-[#F28C28]/40 transition-all"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.15 }}
+              whileHover={{ y: -6, borderColor: 'rgba(242,140,40,0.5)' }}
+              className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm transition-all"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-4">
+              <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-4 shadow-sm">
                 <ShieldCheck className="w-6 h-6" />
               </div>
               <h4 className="font-heading font-bold text-base text-[#171717] mb-2">
@@ -378,10 +398,14 @@ export function About() {
             </motion.div>
 
             <motion.div
-              whileHover={{ y: -4 }}
-              className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm hover:border-[#F28C28]/40 transition-all"
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.25 }}
+              whileHover={{ y: -6, borderColor: 'rgba(242,140,40,0.5)' }}
+              className="p-6 rounded-2xl bg-white border border-[#E5E3DD] shadow-sm transition-all"
             >
-              <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-4">
+              <div className="w-12 h-12 rounded-xl bg-[#171717] text-[#F28C28] flex items-center justify-center mb-4 shadow-sm">
                 <HeartHandshake className="w-6 h-6" />
               </div>
               <h4 className="font-heading font-bold text-base text-[#171717] mb-2">
@@ -394,8 +418,13 @@ export function About() {
           </div>
 
           {/* Dynamic Technical Briefing CTA */}
-          <div className="mt-14 p-8 sm:p-10 rounded-3xl bg-[#171717] text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-[#F28C28]/10 rounded-full blur-3xl pointer-events-none" />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.98 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            className="mt-14 p-8 sm:p-10 rounded-3xl bg-[#171717] text-white flex flex-col md:flex-row items-center justify-between gap-6 shadow-2xl relative overflow-hidden"
+          >
+            <div className="absolute top-0 right-0 w-64 h-64 bg-[#F28C28]/15 rounded-full blur-3xl pointer-events-none" />
             <div>
               <span className="text-xs font-mono uppercase text-[#F28C28] tracking-widest block mb-2">
                 Let's Build Together
@@ -407,12 +436,12 @@ export function About() {
             </div>
             <Link
               to="/quote"
-              className="bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold px-8 py-4 rounded-xl shadow-lg shadow-[#F28C28]/20 shrink-0 flex items-center gap-2 hover:-translate-y-0.5 transition-all"
+              className="bg-[#F28C28] hover:bg-[#E07B17] text-[#171717] font-heading font-bold px-8 py-4 rounded-xl shadow-lg shadow-[#F28C28]/25 shrink-0 flex items-center gap-2 hover:-translate-y-1 transition-all"
             >
               <span>Get Free Technical Quote</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
-          </div>
+          </motion.div>
         </div>
       </section>
     </div>

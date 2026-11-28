@@ -1,6 +1,7 @@
 ﻿import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronDown, CheckCircle2, Building, Shield, Award } from 'lucide-react';
+import { ArrowRight, Building, Shield, Award } from 'lucide-react';
+import { ScrollDownIndicator } from './ScrollDownIndicator';
 
 export function Hero() {
   const scrollToContent = () => {
@@ -129,17 +130,12 @@ export function Hero() {
         </div>
       </div>
 
-      {/* Subtle Scroll Indicator */}
-      <button
-        onClick={scrollToContent}
-        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20 text-zinc-400 hover:text-white transition-colors flex flex-col items-center gap-1 group focus:outline-none"
-        aria-label="Scroll to learn more"
-      >
-        <span className="text-[10px] uppercase font-mono tracking-widest text-zinc-400 group-hover:text-[#F28C28] transition-colors">
-          Scroll
-        </span>
-        <ChevronDown className="w-4 h-4 animate-bounce text-[#F28C28]" />
-      </button>
+      {/* State-of-the-Art Luxury Scroll Down Indicator */}
+      <ScrollDownIndicator
+        targetId="purpose-section"
+        label="SCROLL TO EXPLORE"
+        className="absolute bottom-6 left-1/2 -translate-x-1/2 z-20"
+      />
     </section>
   );
 }
