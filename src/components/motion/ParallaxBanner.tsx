@@ -62,3 +62,4 @@ export function ParallaxBanner({
     </div>
   );
 }
+

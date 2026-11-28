@@ -9,11 +9,14 @@
     "dev:server": "tsx watch server/index.ts",
     "build": "tsc -b && vite build",
     "start": "tsx server/index.ts",
+    "migrate:supabase": "tsx server/scripts/migrate_to_supabase.ts",
     "test:sync": "tsx server/test_sync.ts",
+    "test:supabase": "tsx server/test_supabase_sync.ts",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^13.0.3",
     "canvas-confetti": "^1.9.4",

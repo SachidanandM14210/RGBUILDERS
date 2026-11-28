@@ -4,7 +4,12 @@ import path from 'path';
 import bcrypt from 'bcryptjs';
 import fs from 'fs';
 
-const databaseUrl = process.env.DATABASE_URL?.trim();
+const databaseUrl = (
+  process.env.DATABASE_URL ||
+  process.env.SUPABASE_DB_URL ||
+  process.env.SUPABASE_DATABASE_URL ||
+  ''
+).trim();
 const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.NETLIFY);
 
 // SQLite Setup (Local Dev or Non-Postgres Environment)
@@ -31,7 +36,7 @@ if (databaseUrl) {
     connectionTimeoutMillis: 5000,
   };
   pgPool = new Pool(poolConfig);
-  console.log('📦 Database Mode: PostgreSQL Cloud Database (DATABASE_URL configured)');
+  console.log('📦 Database Mode: PostgreSQL Cloud Database (Supabase / DATABASE_URL configured)');
 } else {
   // SQLite Local Database
   sqliteDb = new Database(sqlitePath);
@@ -45,6 +50,37 @@ function convertPlaceholders(sql: string): string {
   return sql.replace(/\?/g, () => `$${index++}`);
 }
 
+// Normalize PostgreSQL lowercase column names to camelCase for TypeScript interface consistency
+function normalizeRow(row: any): any {
+  if (!row || typeof row !== 'object') return row;
+  const mapped: any = { ...row };
+  if ('coverimage' in row && !('coverImage' in row)) mapped.coverImage = row.coverimage;
+  if ('galleryimages' in row && !('galleryImages' in row)) mapped.galleryImages = row.galleryimages;
+  if ('completionyear' in row && !('completionYear' in row)) mapped.completionYear = row.completionyear;
+  if ('designconcept' in row && !('designConcept' in row)) mapped.designConcept = row.designconcept;
+  if ('createdat' in row && !('createdAt' in row)) mapped.createdAt = row.createdat;
+  if ('updatedat' in row && !('updatedAt' in row)) mapped.updatedAt = row.updatedat;
+  if ('shortdesc' in row && !('shortDesc' in row)) mapped.shortDesc = row.shortdesc;
+  if ('fulldesc' in row && !('fullDesc' in row)) mapped.fullDesc = row.fulldesc;
+  if ('iconname' in row && !('iconName' in row)) mapped.iconName = row.iconname;
+  if ('processsteps' in row && !('processSteps' in row)) mapped.processSteps = row.processsteps;
+  if ('clientname' in row && !('clientName' in row)) mapped.clientName = row.clientname;
+  if ('projecttype' in row && !('projectType' in row)) mapped.projectType = row.projecttype;
+  if ('isverified' in row && !('isVerified' in row)) mapped.isVerified = row.isverified;
+  if ('displayorder' in row && !('displayOrder' in row)) mapped.displayOrder = row.displayorder;
+  if ('refcode' in row && !('refCode' in row)) mapped.refCode = row.refcode;
+  if ('fullname' in row && !('fullName' in row)) mapped.fullName = row.fullname;
+  if ('projectlocation' in row && !('projectLocation' in row)) mapped.projectLocation = row.projectlocation;
+  if ('plotarea' in row && !('plotArea' in row)) mapped.plotArea = row.plotarea;
+  if ('expectedstartdate' in row && !('expectedStartDate' in row)) mapped.expectedStartDate = row.expectedstartdate;
+  if ('projectdescription' in row && !('projectDescription' in row)) mapped.projectDescription = row.projectdescription;
+  if ('preferredcontactmethod' in row && !('preferredContactMethod' in row)) mapped.preferredContactMethod = row.preferredcontactmethod;
+  if ('adminnotes' in row && !('adminNotes' in row)) mapped.adminNotes = row.adminnotes;
+  if ('imageurl' in row && !('imageUrl' in row)) mapped.imageUrl = row.imageurl;
+  if ('passwordhash' in row && !('passwordHash' in row)) mapped.passwordHash = row.passwordhash;
+  return mapped;
+}
+
 export const db = {
   isPostgres: Boolean(pgPool),
 
@@ -52,7 +88,7 @@ export const db = {
     if (pgPool) {
       const pgSql = convertPlaceholders(sql);
       const result = await pgPool.query(pgSql, params);
-      return result.rows as T[];
+      return result.rows.map(normalizeRow) as T[];
     } else if (sqliteDb) {
       const stmt = sqliteDb.prepare(sql);
       return stmt.all(...params) as T[];
@@ -64,7 +100,7 @@ export const db = {
     if (pgPool) {
       const pgSql = convertPlaceholders(sql);
       const result = await pgPool.query(pgSql, params);
-      return (result.rows[0] as T) || null;
+      return result.rows[0] ? (normalizeRow(result.rows[0]) as T) : null;
     } else if (sqliteDb) {
       const stmt = sqliteDb.prepare(sql);
       return (stmt.get(...params) as T) || null;

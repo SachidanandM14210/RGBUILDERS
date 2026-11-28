@@ -1,5 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import { Project, Service, FAQ, Testimonial, Enquiry, CompanySettings, AdminUser, GalleryItem } from '../types';
+import { supabase, isSupabaseConfigured, subscribeToRealtimeChanges } from './supabase';
 
 // Support custom API URL if deployed on separated hosts (e.g. Netlify frontend + Render/Railway backend)
 const envUrl = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').trim();
@@ -50,7 +51,18 @@ export function useRealtimeSync(refreshFn: () => void, intervalMs: number = 2500
     window.addEventListener(CONTENT_UPDATED_EVENT, handleContentEvent);
     window.addEventListener('storage', handleStorageEvent);
 
-    // 5. Periodic polling so visitors automatically receive database updates without page refresh
+    // 5. Supabase Realtime Channel Subscription: Instant zero-latency updates on any cloud database change!
+    let unsubscribeRealtime: (() => void) | null = null;
+    if (isSupabaseConfigured && supabase) {
+      unsubscribeRealtime = subscribeToRealtimeChanges(
+        ['projects', 'gallery', 'company_settings', 'testimonials', 'services', 'faqs'],
+        () => {
+          stableRefresh();
+        }
+      );
+    }
+
+    // 6. Periodic fallback polling so visitors automatically receive database updates without page refresh
     const intervalId = setInterval(() => {
       if (typeof document !== 'undefined' && !document.hidden) {
         stableRefresh();
@@ -62,6 +74,9 @@ export function useRealtimeSync(refreshFn: () => void, intervalMs: number = 2500
       window.removeEventListener(CONTENT_UPDATED_EVENT, handleContentEvent);
       window.removeEventListener('storage', handleStorageEvent);
       clearInterval(intervalId);
+      if (unsubscribeRealtime) {
+        unsubscribeRealtime();
+      }
     };
   }, [stableRefresh, intervalMs]);
 }
@@ -145,6 +160,79 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 
   return data as T;
+}
+
+// Normalizers for PostgreSQL / Supabase column case compatibility
+function normalizeProject(p: any): Project {
+  return {
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    category: p.category,
+    location: p.location,
+    client: p.client,
+    completionYear: p.completionYear || p.completionyear || '2025',
+    area: p.area || '3,000 sq.ft.',
+    status: p.status || 'Completed (Demonstration Model)',
+    summary: p.summary,
+    description: p.description,
+    designConcept: p.designConcept || p.designconcept,
+    scope: p.scope,
+    materials: p.materials,
+    coverImage: p.coverImage || p.coverimage || '/images/hero.jpg',
+    galleryImages: p.galleryImages || p.galleryimages,
+    featured: Number(p.featured ?? 0),
+    createdAt: p.createdAt || p.createdat,
+  };
+}
+
+function normalizeGalleryItem(g: any): GalleryItem {
+  return {
+    id: g.id,
+    title: g.title,
+    category: g.category || 'Office',
+    description: g.description,
+    imageUrl: g.imageUrl || g.imageurl || '/images/architecture.jpg',
+    displayOrder: Number(g.displayOrder ?? g.displayorder ?? 0),
+    featured: Number(g.featured ?? 0),
+    createdAt: g.createdAt || g.createdat,
+  };
+}
+
+function normalizeService(s: any): Service {
+  return {
+    id: s.id,
+    slug: s.slug,
+    title: s.title,
+    shortDesc: s.shortDesc || s.shortdesc || '',
+    fullDesc: s.fullDesc || s.fulldesc || '',
+    iconName: s.iconName || s.iconname || 'Building2',
+    image: s.image || '/images/residence.jpg',
+    features: s.features,
+    processSteps: s.processSteps || s.processsteps,
+    createdAt: s.createdAt || s.createdat,
+  };
+}
+
+function normalizeEnquiry(e: any): Enquiry {
+  return {
+    id: e.id,
+    refCode: e.refCode || e.refcode,
+    fullName: e.fullName || e.fullname,
+    phone: e.phone,
+    email: e.email,
+    projectLocation: e.projectLocation || e.projectlocation,
+    projectType: e.projectType || e.projecttype,
+    plotArea: e.plotArea || e.plotarea,
+    budget: e.budget,
+    expectedStartDate: e.expectedStartDate || e.expectedstartdate,
+    projectDescription: e.projectDescription || e.projectdescription,
+    preferredContactMethod: e.preferredContactMethod || e.preferredcontactmethod || 'Phone',
+    status: e.status || 'New',
+    adminNotes: e.adminNotes || e.adminnotes,
+    createdAt: e.createdAt || e.createdat,
+    updatedAt: e.updatedAt || e.updatedat,
+  };
 }
 
 // ----------------------------------------------------
@@ -298,25 +386,25 @@ const DEFAULT_SERVICES: Service[] = [
   },
   {
     id: 2,
-    slug: 'commercial-construction',
-    title: 'Commercial Construction',
-    shortDesc: 'High-performance office complexes, modern retail hubs, and institutional spaces engineered for operational efficiency and prestige.',
-    fullDesc: 'We construct commercial buildings that enhance brand prestige and optimize operational workflows. Our commercial projects combine advanced structural engineering with energy-efficient building envelopes.',
+    slug: 'commercial-development',
+    title: 'Commercial Development',
+    shortDesc: 'Modern corporate headquarters, high-density retail spaces, and institutional facilities engineered for performance and civic presence.',
+    fullDesc: 'We construct state-of-the-art commercial environments that communicate authority and architectural distinction.',
     iconName: 'Building2',
     image: '/images/commercial.jpg',
     features: JSON.stringify([
-      'Large clear-span structural engineering',
-      'Advanced facade curtain walls and solar shading',
-      'High-capacity MEP integration',
-      'Fire safety and emergency compliance'
+      'High-load post-tensioned slab construction',
+      'Energy-efficient curtain wall and kinetic facades',
+      'Integrated MEP and intelligent building management',
+      'Stringent environmental & occupational safety standards'
     ])
   },
   {
     id: 3,
-    slug: 'architectural-design-planning',
-    title: 'Architectural Design & Planning',
-    shortDesc: 'Innovative architectural concepts, 3D parametric renderings, structural calculation blueprints, and municipal approval filings.',
-    fullDesc: 'Every iconic structure begins with visionary architectural planning. Our in-house designers and structural engineers collaborate to produce blueprints that marry visual artistry with rigorous physics.',
+    slug: 'architectural-structural-design',
+    title: 'Architectural & Structural Design',
+    shortDesc: 'Precision 3D BIM modeling, civil structural calculations, parametric facades, and authority approval documentation.',
+    fullDesc: 'Before breaking ground, our integrated architectural studio models every structural nuance with digital precision.',
     iconName: 'Compass',
     image: '/images/architecture.jpg',
     features: JSON.stringify([
@@ -404,11 +492,30 @@ function setLocalData<T>(key: string, value: T): void {
 }
 
 // ----------------------------------------------------
-// API OBJECT WITH SEAMLESS LIVE + FALLBACK LOGIC
+// API OBJECT WITH SEAMLESS SUPABASE + LIVE API + FALLBACK LOGIC
 // ----------------------------------------------------
 export const api = {
   // Public Projects
   getProjects: async (category?: string) => {
+    // 1. Direct Supabase Cloud Database Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        let q = supabase.from('projects').select('*').order('featured', { ascending: false }).order('id', { ascending: false });
+        if (category && category !== 'All') {
+          q = q.ilike('category', `%${category}%`);
+        }
+        const { data, error } = await q;
+        if (!error && data && data.length > 0) {
+          const normalized = data.map(normalizeProject);
+          setLocalData('rg_local_projects', normalized);
+          return { success: true, projects: normalized };
+        }
+      } catch (err) {
+        console.warn('Supabase projects fetch error, trying backend API:', err);
+      }
+    }
+
+    // 2. Backend Express API Query
     try {
       const res = await request<{ success: boolean; projects: Project[] }>(
         `/projects${category && category !== 'All' ? `?category=${encodeURIComponent(category)}` : ''}`
@@ -418,8 +525,10 @@ export const api = {
         return res;
       }
     } catch {
-      // Fallback to local storage if server unreachable
+      // Fallback
     }
+
+    // 3. Cached / Default Fallback
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     const filtered = category && category !== 'All'
       ? all.filter((p) => p.category.toLowerCase().includes(category.toLowerCase()))
@@ -428,12 +537,32 @@ export const api = {
   },
 
   getProject: async (slugOrId: string) => {
+    // 1. Direct Supabase Cloud Database Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        let q = supabase.from('projects').select('*');
+        if (!isNaN(Number(slugOrId))) {
+          q = q.or(`slug.eq.${slugOrId},id.eq.${slugOrId}`);
+        } else {
+          q = q.eq('slug', slugOrId);
+        }
+        const { data, error } = await q.maybeSingle();
+        if (!error && data) {
+          return { success: true, project: normalizeProject(data) };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend Express API Query
     try {
       const res = await request<{ success: boolean; project: Project }>(`/projects/${slugOrId}`);
       if (res && res.success) return res;
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     const match = all.find((p) => p.slug === slugOrId || p.id === Number(slugOrId));
     if (match) return { success: true, project: match };
@@ -442,6 +571,21 @@ export const api = {
 
   // Public Services
   getServices: async () => {
+    // 1. Direct Supabase Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.from('services').select('*').order('id', { ascending: true });
+        if (!error && data && data.length > 0) {
+          const normalized = data.map(normalizeService);
+          setLocalData('rg_local_services', normalized);
+          return { success: true, services: normalized };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{ success: boolean; services: Service[] }>('/services');
       if (res && res.success) {
@@ -455,6 +599,23 @@ export const api = {
   },
 
   getService: async (slugOrId: string) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        let q = supabase.from('services').select('*');
+        if (!isNaN(Number(slugOrId))) {
+          q = q.or(`slug.eq.${slugOrId},id.eq.${slugOrId}`);
+        } else {
+          q = q.eq('slug', slugOrId);
+        }
+        const { data, error } = await q.maybeSingle();
+        if (!error && data) {
+          return { success: true, service: normalizeService(data) };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; service: Service }>(`/services/${slugOrId}`);
       if (res && res.success) return res;
@@ -469,6 +630,28 @@ export const api = {
 
   // Public Office Gallery
   getGallery: async (category?: string, featured?: boolean) => {
+    // 1. Direct Supabase Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        let q = supabase.from('gallery').select('*').order('displayOrder', { ascending: true }).order('id', { ascending: false });
+        if (category && category !== 'All') {
+          q = q.ilike('category', `%${category}%`);
+        }
+        if (featured) {
+          q = q.eq('featured', 1);
+        }
+        const { data, error } = await q;
+        if (!error && data && data.length > 0) {
+          const normalized = data.map(normalizeGalleryItem);
+          setLocalData('rg_local_gallery', normalized);
+          return { success: true, gallery: normalized };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend API
     try {
       const params = new URLSearchParams();
       if (category && category !== 'All') params.append('category', category);
@@ -493,6 +676,18 @@ export const api = {
 
   // FAQs
   getFaqs: async () => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.from('faqs').select('*').order('displayOrder', { ascending: true }).order('id', { ascending: true });
+        if (!error && data && data.length > 0) {
+          setLocalData('rg_local_faqs', data as FAQ[]);
+          return { success: true, faqs: data as FAQ[] };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; faqs: FAQ[] }>('/faqs');
       if (res && res.success) {
@@ -507,6 +702,17 @@ export const api = {
 
   // Testimonials
   getTestimonials: async () => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.from('testimonials').select('*').order('displayOrder', { ascending: true }).order('id', { ascending: false });
+        if (!error && data && data.length > 0) {
+          return { success: true, testimonials: data as Testimonial[] };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; testimonials: Testimonial[] }>('/testimonials');
       if (res && res.success) return res;
@@ -542,6 +748,25 @@ export const api = {
 
   // Company Settings
   getCompanySettings: async () => {
+    // 1. Direct Supabase Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.from('company_settings').select('*');
+        if (!error && data && data.length > 0) {
+          const settingsObj: Record<string, string> = {};
+          for (const row of data) {
+            settingsObj[row.key] = row.value;
+          }
+          const merged = { ...DEFAULT_SETTINGS, ...settingsObj };
+          setLocalData('rg_local_settings', merged);
+          return { success: true, settings: merged as CompanySettings };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{ success: boolean; settings: CompanySettings }>('/company');
       if (res && res.success) {
@@ -554,8 +779,48 @@ export const api = {
     return { success: true, settings: getLocalData<CompanySettings>('rg_local_settings', DEFAULT_SETTINGS) };
   },
 
-  // Enquiry submissions
+  // Enquiry submissions (Public quote or contact form)
   submitEnquiry: async (data: Partial<Enquiry>) => {
+    const refCode = 'RG-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
+
+    // 1. Direct Supabase Insert (Protected by RLS "Public Insert Enquiries")
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const newRow = {
+          refCode,
+          fullName: data.fullName || 'Prospective Client',
+          phone: data.phone || '',
+          email: data.email || '',
+          projectLocation: data.projectLocation || 'Metro Region',
+          projectType: data.projectType || 'Construction',
+          plotArea: data.plotArea || '',
+          budget: data.budget || '',
+          expectedStartDate: data.expectedStartDate || 'Soon',
+          projectDescription: data.projectDescription || '',
+          preferredContactMethod: data.preferredContactMethod || 'Phone',
+          status: 'New',
+          adminNotes: 'Registered via web portal.',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+
+        const { data: inserted, error } = await supabase.from('enquiries').insert([newRow]).select().single();
+        if (!error && inserted) {
+          notifyContentUpdated('enquiry');
+          return {
+            success: true,
+            message: 'Quotation enquiry registered in cloud database.',
+            refCode,
+            enquiryId: inserted.id,
+            whatsappNumber: '+919876543210'
+          };
+        }
+      } catch (err) {
+        console.warn('Supabase enquiry insert error, trying backend API:', err);
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{ success: boolean; message: string; refCode: string; enquiryId: number; whatsappNumber: string }>(
         '/enquiries',
@@ -568,7 +833,7 @@ export const api = {
     } catch {
       // Fallback
     }
-    const refCode = 'RG-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
+
     const enquiries = getLocalData<Enquiry[]>('rg_local_enquiries', []);
     const newEnquiry: Enquiry = {
       id: Date.now(),
@@ -601,6 +866,38 @@ export const api = {
   },
 
   submitContactMessage: async (data: { name: string; emailOrPhone: string; subject?: string; message: string }) => {
+    // 1. Direct Supabase Insert
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const refCode = 'RG-MSG-' + Math.floor(1000 + Math.random() * 9000);
+        const { error } = await supabase.from('enquiries').insert([{
+          refCode,
+          fullName: data.name,
+          phone: data.emailOrPhone,
+          email: data.emailOrPhone.includes('@') ? data.emailOrPhone : '',
+          projectLocation: 'Online Contact Inquiry',
+          projectType: data.subject || 'General Inquiry',
+          projectDescription: data.message,
+          preferredContactMethod: 'Email/Phone',
+          status: 'New',
+          adminNotes: 'Direct message from Contact page.',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }]);
+
+        if (!error) {
+          notifyContentUpdated('enquiry');
+          return {
+            success: true,
+            message: 'Your message has been securely transmitted to the cloud database.',
+            refCode
+          };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string; refCode: string }>('/company/contact', {
         method: 'POST',
@@ -624,7 +921,7 @@ export const api = {
   // ADMIN AUTHENTICATION
   // --------------------------------------------------
   adminLogin: async (credentials: { username: string; password: string }) => {
-    // 1. Try real server authentication first
+    // 1. Try backend server authentication first
     try {
       const res = await request<{ success: boolean; token: string; user: AdminUser }>('/auth/login', {
         method: 'POST',
@@ -641,7 +938,33 @@ export const api = {
       }
     }
 
-    // 2. Validate default admin credentials in offline / static hosting mode
+    // 2. Direct Supabase Admin Authentication via PostgreSQL RPC
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.rpc('admin_login', {
+          p_username: credentials.username.trim(),
+          p_password: credentials.password,
+        });
+
+        if (!error && data && data.success) {
+          setAdminToken(data.token);
+          localStorage.removeItem('rg_admin_mode');
+          return {
+            success: true,
+            token: data.token,
+            user: data.admin as AdminUser,
+          };
+        } else if (data && !data.success) {
+          throw new Error(data.message || 'Invalid administrative credentials.');
+        }
+      } catch (rpcErr: any) {
+        if (rpcErr.message && rpcErr.message.includes('Invalid administrative')) {
+          throw rpcErr;
+        }
+      }
+    }
+
+    // 3. Fallback admin validation for emergency offline access
     const isValidUsername = credentials.username.trim().toLowerCase() === 'admin';
     const isValidPassword =
       credentials.password === 'Admin@RG2026!' ||
@@ -690,22 +1013,55 @@ export const api = {
   },
 
   // --------------------------------------------------
-  // ADMIN DASHBOARD OPERATIONS
+  // ADMIN DASHBOARD OPERATIONS (Direct Cloud DB + API Fallback)
   // --------------------------------------------------
   getDashboardStats: async () => {
+    // 1. Direct Supabase Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const [pRes, gRes, eRes, fRes] = await Promise.all([
+          supabase.from('projects').select('id', { count: 'exact', head: true }),
+          supabase.from('gallery').select('id', { count: 'exact', head: true }),
+          supabase.from('enquiries').select('*').order('id', { ascending: false }),
+          supabase.from('faqs').select('id', { count: 'exact', head: true }),
+        ]);
+
+        const enquiries = (eRes.data || []).map(normalizeEnquiry);
+        const newEnquiries = enquiries.filter((e) => e.status === 'New').length;
+        const inProgress = enquiries.filter((e) => ['In Progress', 'Consultation Scheduled', 'Quotation Sent'].includes(e.status)).length;
+        const completed = enquiries.filter((e) => e.status === 'Completed').length;
+
+        const statuses = ['New', 'Contacted', 'Consultation Scheduled', 'Quotation Sent', 'In Progress', 'Completed', 'Closed'];
+        const statusBreakdown = statuses.map((status) => ({
+          status,
+          count: enquiries.filter((e) => e.status === status).length
+        }));
+
+        return {
+          success: true,
+          stats: {
+            totalEnquiries: enquiries.length,
+            newEnquiries,
+            inProgressEnquiries: inProgress,
+            completedEnquiries: completed,
+            totalProjects: pRes.count ?? 0,
+            totalServices: 6,
+            totalFaqs: fRes.count ?? 0,
+            totalGallery: gRes.count ?? 0,
+          },
+          statusBreakdown,
+          recentEnquiries: enquiries.slice(0, 5)
+        };
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{
         success: boolean;
-        stats: {
-          totalEnquiries: number;
-          newEnquiries: number;
-          inProgressEnquiries: number;
-          completedEnquiries: number;
-          totalProjects: number;
-          totalServices: number;
-          totalFaqs: number;
-          totalGallery?: number;
-        };
+        stats: any;
         statusBreakdown: { status: string; count: number }[];
         recentEnquiries: Enquiry[];
       }>('/admin/dashboard');
@@ -747,6 +1103,27 @@ export const api = {
   },
 
   getEnquiries: async (status?: string, search?: string) => {
+    // 1. Direct Supabase Query
+    if (isSupabaseConfigured && supabase) {
+      try {
+        let q = supabase.from('enquiries').select('*').order('id', { ascending: false });
+        if (status && status !== 'all') {
+          q = q.eq('status', status);
+        }
+        if (search) {
+          q = q.or(`fullName.ilike.%${search}%,refCode.ilike.%${search}%,phone.ilike.%${search}%`);
+        }
+        const { data, error } = await q;
+        if (!error && data) {
+          const normalized = data.map(normalizeEnquiry);
+          return { success: true, enquiries: normalized, totalCount: normalized.length };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend API
     try {
       const params = new URLSearchParams();
       if (status) params.append('status', status);
@@ -756,6 +1133,7 @@ export const api = {
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Enquiry[]>('rg_local_enquiries', []);
     const filtered = all.filter((e) => {
       const statusMatch = !status || status === 'all' || e.status === status;
@@ -769,6 +1147,22 @@ export const api = {
   },
 
   updateEnquiryStatus: async (id: number, status: string, adminNotes?: string) => {
+    // 1. Direct Supabase Update
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const updatePayload: any = { status, updatedAt: new Date().toISOString() };
+        if (adminNotes !== undefined) updatePayload.adminNotes = adminNotes;
+        const { data, error } = await supabase.from('enquiries').update(updatePayload).eq('id', id).select().single();
+        if (!error && data) {
+          notifyContentUpdated('enquiry');
+          return { success: true, enquiry: normalizeEnquiry(data) };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{ success: boolean; enquiry: Enquiry }>(`/enquiries/${id}/status`, {
         method: 'PATCH',
@@ -781,6 +1175,7 @@ export const api = {
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Enquiry[]>('rg_local_enquiries', []);
     const item = all.find((e) => e.id === id);
     if (item) {
@@ -795,6 +1190,18 @@ export const api = {
   },
 
   deleteEnquiry: async (id: number) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.from('enquiries').delete().eq('id', id);
+        if (!error) {
+          notifyContentUpdated('enquiry');
+          return { success: true, message: 'Enquiry deleted from Supabase cloud database.' };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string }>(`/enquiries/${id}`, { method: 'DELETE' });
       if (res && res.success) {
@@ -804,6 +1211,7 @@ export const api = {
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Enquiry[]>('rg_local_enquiries', []);
     setLocalData('rg_local_enquiries', all.filter((e) => e.id !== id));
     notifyContentUpdated('enquiry');
@@ -812,21 +1220,58 @@ export const api = {
 
   // Project CRUD with Real-time synchronization
   createProject: async (data: any) => {
+    // 1. Direct Supabase Insert
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const slug = (data.title || 'project')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)+/g, '') + '-' + Math.floor(Math.random() * 1000);
+
+        const projectPayload = {
+          slug,
+          title: data.title,
+          category: data.category,
+          location: data.location,
+          client: data.client || 'RG Client',
+          completionYear: data.completionYear || '2026',
+          area: data.area || '3,000 sq.ft.',
+          status: data.status || 'Completed (Demonstration Model)',
+          summary: data.summary || '',
+          description: data.description || '',
+          designConcept: data.designConcept || '',
+          scope: data.scope || '',
+          materials: data.materials || '',
+          coverImage: data.coverImage,
+          galleryImages: typeof data.galleryImages === 'string' ? data.galleryImages : JSON.stringify(data.galleryImages || [data.coverImage]),
+          featured: data.featured ? 1 : 0,
+        };
+
+        const { data: inserted, error } = await supabase.from('projects').insert([projectPayload]).select().single();
+        if (!error && inserted) {
+          const norm = normalizeProject(inserted);
+          notifyContentUpdated('project', norm);
+          return { success: true, project: norm };
+        }
+      } catch (err) {
+        console.warn('Supabase create project error, trying backend API:', err);
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{ success: boolean; project: Project }>('/projects', {
         method: 'POST',
         body: JSON.stringify(data),
       });
       if (res && res.success) {
-        const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
-        all.unshift(res.project);
-        setLocalData('rg_local_projects', all);
         notifyContentUpdated('project', res.project);
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     const newProject: Project = {
       ...data,
@@ -841,24 +1286,41 @@ export const api = {
   },
 
   updateProject: async (id: number, data: any) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const updatePayload: any = { ...data };
+        delete updatePayload.id;
+        if (data.galleryImages && typeof data.galleryImages !== 'string') {
+          updatePayload.galleryImages = JSON.stringify(data.galleryImages);
+        }
+        if (data.featured !== undefined) {
+          updatePayload.featured = data.featured ? 1 : 0;
+        }
+
+        const { data: updated, error } = await supabase.from('projects').update(updatePayload).eq('id', id).select().single();
+        if (!error && updated) {
+          const norm = normalizeProject(updated);
+          notifyContentUpdated('project', norm);
+          return { success: true, message: 'Project updated in Supabase cloud database.', project: norm };
+        }
+      } catch (err) {
+        console.warn('Supabase update project error, trying backend API:', err);
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string; project?: Project }>(`/projects/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       });
       if (res && res.success) {
-        const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
-        const idx = all.findIndex((p) => p.id === id);
-        if (idx !== -1) {
-          all[idx] = { ...all[idx], ...data, ...(res.project || {}) };
-          setLocalData('rg_local_projects', all);
-        }
         notifyContentUpdated('project');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     const idx = all.findIndex((p) => p.id === id);
     if (idx !== -1) {
@@ -871,17 +1333,28 @@ export const api = {
   },
 
   deleteProject: async (id: number) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.from('projects').delete().eq('id', id);
+        if (!error) {
+          notifyContentUpdated('project');
+          return { success: true, message: 'Project removed from Supabase cloud database.' };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string }>(`/projects/${id}`, { method: 'DELETE' });
       if (res && res.success) {
-        const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
-        setLocalData('rg_local_projects', all.filter((p) => p.id !== id));
         notifyContentUpdated('project');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<Project[]>('rg_local_projects', DEFAULT_PROJECTS);
     setLocalData('rg_local_projects', all.filter((p) => p.id !== id));
     notifyContentUpdated('project');
@@ -890,21 +1363,41 @@ export const api = {
 
   // Office Gallery CRUD with Real-time synchronization
   createGalleryItem: async (data: Partial<GalleryItem>) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const galleryPayload = {
+          title: data.title || 'Office Space',
+          category: data.category || 'Office',
+          description: data.description || '',
+          imageUrl: data.imageUrl || '/images/architecture.jpg',
+          displayOrder: Number(data.displayOrder ?? 0),
+          featured: data.featured ? 1 : 0,
+        };
+
+        const { data: inserted, error } = await supabase.from('gallery').insert([galleryPayload]).select().single();
+        if (!error && inserted) {
+          const norm = normalizeGalleryItem(inserted);
+          notifyContentUpdated('gallery', norm);
+          return { success: true, item: norm };
+        }
+      } catch (err) {
+        console.warn('Supabase create gallery error, trying backend API:', err);
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; item: GalleryItem }>('/gallery', {
         method: 'POST',
         body: JSON.stringify(data),
       });
       if (res && res.success) {
-        const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
-        all.unshift(res.item);
-        setLocalData('rg_local_gallery', all);
         notifyContentUpdated('gallery', res.item);
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
     const newItem: GalleryItem = {
       id: Date.now(),
@@ -923,24 +1416,34 @@ export const api = {
   },
 
   updateGalleryItem: async (id: number, data: Partial<GalleryItem>) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const updatePayload: any = { ...data };
+        delete updatePayload.id;
+        const { data: updated, error } = await supabase.from('gallery').update(updatePayload).eq('id', id).select().single();
+        if (!error && updated) {
+          const norm = normalizeGalleryItem(updated);
+          notifyContentUpdated('gallery', norm);
+          return { success: true, message: 'Gallery item updated in Supabase cloud database.', item: norm };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string; item: GalleryItem }>(`/gallery/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       });
       if (res && res.success) {
-        const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
-        const idx = all.findIndex((g) => g.id === id);
-        if (idx !== -1) {
-          all[idx] = { ...all[idx], ...data, ...(res.item || {}) };
-          setLocalData('rg_local_gallery', all);
-        }
         notifyContentUpdated('gallery');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
     const idx = all.findIndex((g) => g.id === id);
     if (idx !== -1) {
@@ -953,67 +1456,108 @@ export const api = {
   },
 
   deleteGalleryItem: async (id: number) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.from('gallery').delete().eq('id', id);
+        if (!error) {
+          notifyContentUpdated('gallery');
+          return { success: true, message: 'Gallery item removed from Supabase cloud database.' };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string }>(`/gallery/${id}`, { method: 'DELETE' });
       if (res && res.success) {
-        const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
-        setLocalData('rg_local_gallery', all.filter((g) => g.id !== id));
         notifyContentUpdated('gallery');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<GalleryItem[]>('rg_local_gallery', DEFAULT_GALLERY);
     setLocalData('rg_local_gallery', all.filter((g) => g.id !== id));
     notifyContentUpdated('gallery');
-    return { success: true, message: 'Gallery item removed' };
+    return { success: true, message: 'Gallery item deleted' };
   },
 
-  // FAQ CRUD with Real-time synchronization
-  createFaq: async (data: any) => {
+  // FAQ CRUD
+  createFaq: async (data: Partial<FAQ>) => {
+    const faqPayload = {
+      question: data.question || 'New Question',
+      answer: data.answer || '',
+      category: data.category || 'General',
+      displayOrder: Number(data.displayOrder ?? 1),
+    };
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { data: inserted, error } = await supabase.from('faqs').insert([faqPayload]).select().single();
+        if (!error && inserted) {
+          notifyContentUpdated('faq');
+          return { success: true, faq: inserted as FAQ };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
-      const res = await request<{ success: boolean; id: number }>('/faqs', {
+      const res = await request<{ success: boolean; faq: FAQ }>('/faqs', {
         method: 'POST',
-        body: JSON.stringify(data),
+        body: JSON.stringify(faqPayload),
       });
       if (res && res.success) {
-        const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
-        all.push({ ...data, id: res.id });
-        setLocalData('rg_local_faqs', all);
         notifyContentUpdated('faq');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
-    const id = Date.now();
-    all.push({ ...data, id });
+    const newFaq: FAQ = {
+      id: Date.now(),
+      question: data.question || 'New Question',
+      answer: data.answer || '',
+      category: data.category || 'General',
+      displayOrder: data.displayOrder ?? all.length + 1
+    };
+    all.push(newFaq);
     setLocalData('rg_local_faqs', all);
     notifyContentUpdated('faq');
-    return { success: true, id };
+    return { success: true, faq: newFaq };
   },
 
-  updateFaq: async (id: number, data: any) => {
+  updateFaq: async (id: number, data: Partial<FAQ>) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.from('faqs').update(data).eq('id', id);
+        if (!error) {
+          notifyContentUpdated('faq');
+          return { success: true, message: 'FAQ updated in Supabase cloud database.' };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string }>(`/faqs/${id}`, {
         method: 'PUT',
         body: JSON.stringify(data),
       });
       if (res && res.success) {
-        const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
-        const idx = all.findIndex((f) => f.id === id);
-        if (idx !== -1) {
-          all[idx] = { ...all[idx], ...data };
-          setLocalData('rg_local_faqs', all);
-        }
         notifyContentUpdated('faq');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
     const idx = all.findIndex((f) => f.id === id);
     if (idx !== -1) {
@@ -1026,17 +1570,28 @@ export const api = {
   },
 
   deleteFaq: async (id: number) => {
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.from('faqs').delete().eq('id', id);
+        if (!error) {
+          notifyContentUpdated('faq');
+          return { success: true, message: 'FAQ removed from Supabase cloud database.' };
+        }
+      } catch {
+        // Fallback
+      }
+    }
+
     try {
       const res = await request<{ success: boolean; message: string }>(`/faqs/${id}`, { method: 'DELETE' });
       if (res && res.success) {
-        const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
-        setLocalData('rg_local_faqs', all.filter((f) => f.id !== id));
         notifyContentUpdated('faq');
         return res;
       }
     } catch {
       // Fallback
     }
+
     const all = getLocalData<FAQ[]>('rg_local_faqs', DEFAULT_FAQS);
     setLocalData('rg_local_faqs', all.filter((f) => f.id !== id));
     notifyContentUpdated('faq');
@@ -1045,6 +1600,23 @@ export const api = {
 
   // Company Settings with Real-time synchronization
   updateCompanySettings: async (settings: Record<string, string>) => {
+    // 1. Direct Supabase Upsert
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const upsertRows = Object.entries(settings).map(([key, value]) => ({ key, value }));
+        const { error } = await supabase.from('company_settings').upsert(upsertRows, { onConflict: 'key' });
+        if (!error) {
+          const current = getLocalData<CompanySettings>('rg_local_settings', DEFAULT_SETTINGS);
+          setLocalData('rg_local_settings', { ...current, ...settings });
+          notifyContentUpdated('settings');
+          return { success: true, message: 'Company settings saved directly to Supabase cloud database.' };
+        }
+      } catch (err) {
+        console.warn('Supabase update settings error, trying backend API:', err);
+      }
+    }
+
+    // 2. Backend API
     try {
       const res = await request<{ success: boolean; message: string }>('/company', {
         method: 'PUT',
@@ -1059,15 +1631,38 @@ export const api = {
     } catch {
       // Fallback
     }
+
     const current = getLocalData<CompanySettings>('rg_local_settings', DEFAULT_SETTINGS);
     setLocalData('rg_local_settings', { ...current, ...settings });
     notifyContentUpdated('settings');
     return { success: true, message: 'Settings saved' };
   },
 
-  // Image Upload with Automatic Cloudinary / Server / Base64 Fallback
+  // Image Upload with Automatic Supabase Storage / Server / Base64 Fallback
   uploadImage: async (file: File): Promise<{ success: boolean; url: string }> => {
-    // 1. Try server/cloud upload first
+    // 1. Direct Supabase Storage Upload
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const fileExt = file.name.split('.').pop() || 'jpg';
+        const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}.${fileExt}`;
+        const filePath = `uploads/${fileName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('rg-media')
+          .upload(filePath, file, { cacheControl: '3600', upsert: false });
+
+        if (!uploadError) {
+          const { data } = supabase.storage.from('rg-media').getPublicUrl(filePath);
+          if (data?.publicUrl) {
+            return { success: true, url: data.publicUrl };
+          }
+        }
+      } catch {
+        // Fall through to server upload
+      }
+    }
+
+    // 2. Server upload
     try {
       const token = getAdminToken();
       const formData = new FormData();
@@ -1086,7 +1681,6 @@ export const api = {
       if (contentType.includes('application/json')) {
         const data = await res.json();
         if (res.ok && data.url) {
-          // If server returned a relative URL, prepend server base if deployed on a separate domain
           let finalUrl = data.url;
           if (finalUrl.startsWith('/uploads') && envUrl) {
             finalUrl = `${envUrl.replace(/\/$/, '')}${finalUrl}`;
@@ -1098,7 +1692,7 @@ export const api = {
       // Fall through to base64 data URL
     }
 
-    // 2. Offline / Static fallback: convert to base64 Data URL so admin is never blocked
+    // 3. Base64 Data URL fallback so admin is never blocked
     const dataUrl = await fileToDataUrl(file);
     return { success: true, url: dataUrl };
   },
